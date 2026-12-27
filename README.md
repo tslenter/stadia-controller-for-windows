@@ -42,7 +42,7 @@ In step 04 Buttons, assign Capture and Assistant independently. Each supports Sc
 
 nRF52840 Pro Micro · 32.768 kHz · Adafruit UF2 · S140 6.1.1 · `0x26000`
 
-One controller per puck. Flashing replaces the installed firmware. Check board compatibility first. The wizard was tested with simulated devices. Physical Windows installation, wireless reconnection, shortcuts and rumble still need verification.
+One controller per puck. Flashing replaces the installed firmware. Check board compatibility first. The wizard was tested with simulated devices. Physical Windows installation, wireless reconnection, shortcuts and rumble is verified.
 
 [3D case · MakerWorld](https://makerworld.com/nl/models/3561024-openpuck-dongle-case-slide-in-sled-magnets#profileId-4075187) · [Build](BUILD.md) · [AGPL-3.0](LICENSE)
 
