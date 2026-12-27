@@ -1,0 +1,4 @@
+stadia-cache/
+stadia-bin/
+*.o
+.DS_Store

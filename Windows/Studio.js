@@ -1,0 +1,98 @@
+const $=s=>document.querySelector(s)
+let nl=(localStorage.lang||location.hash.slice(1))==='nl',page=0,port,reader,session=0,status,last=0,working=false
+const t=(a,b)=>nl?b:a, msg=x=>$('#msg').textContent=x
+function controls(){
+ let active=!!status&&Date.now()-last<3500
+ $('#state').textContent=active?(status.ready?t('Controller connected','Controller verbonden'):t('Puck connected · waiting for controller','Puck verbonden · wacht op controller')):port?t('Checking USB…','USB controleren…'):t('Puck not connected to wizard','Puck niet verbonden met wizard')
+ $('#stats').textContent=active?'v'+status.version+'   ·   '+status.frames+t(' input reports',' invoerrapporten'):''
+ refreshMap()
+ if($('#dfu'))$('#dfu').disabled=!active
+ if($('#pair'))$('#pair').disabled=!active||status.link!==65535||!status.saved
+ if($('#connect')){$('#connect').disabled=working;$('#connect').textContent=port?t('Disconnect','Verbinding sluiten'):t('Connect puck','Puck verbinden')}
+}
+const connectButton='<button id="connect" class="primary"></button>'
+function draw(){
+ document.documentElement.lang=nl?'nl':'en'
+ $('#lang').textContent=nl?'English':'Nederlands'
+ $('nav').innerHTML=t(['Connect','Firmware','Pair','Buttons','Test'],['Verbinden','Firmware','Koppelen','Knoppen','Testen']).map((v,i)=>'<button class="'+(i===page?'active':'')+'" data-step="'+i+'">0'+(i+1)+'　'+v+'</button>').join('')
+ document.querySelectorAll('nav button').forEach((el,i)=>el.onclick=()=>go(i))
+ $('h1').textContent=t(['Set up your Stadia Controller','Install puck firmware','Pair with the puck','Map your buttons','Check your controls'],['Stel je Stadia-controller in','Installeer puckfirmware','Koppel met de puck','Stel je knoppen in','Controleer de bediening'])[page]
+ $('section').innerHTML=[
+ t('<h2>Before you connect</h2><p><strong>Your Stadia Controller must already have Google’s Bluetooth firmware.</strong> This wizard only updates the USB puck.</p><p>Plug in the nRF52840 puck. If it already runs Stadia firmware, choose its USB serial port. For a new board, go to Firmware.</p>','<h2>Voordat je begint</h2><p><strong>Je Stadia-controller moet de Bluetooth-firmware van Google al hebben.</strong> Deze wizard werkt alleen de USB-puck bij.</p><p>Sluit de nRF52840-puck aan. Draait er al Stadia-firmware op? Kies dan de seriële USB-poort. Ga bij een nieuw bord naar Firmware.</p>')+connectButton,
+ t('<h2>nRF52840 Pro Micro · 1.0</h2><p>Already on 1.0? Skip this step. Updating replaces the current puck firmware. Check for an Adafruit UF2 bootloader and S140 6.1.1 at app offset 0x26000.</p><p>On a blank board, double-tap reset as shown in the manual. On a connected Stadia puck, use the button below.</p>','<h2>nRF52840 Pro Micro · 1.0</h2><p>Heb je al 1.0? Sla deze stap over. Een update vervangt de puckfirmware. Controleer de Adafruit UF2-bootloader en S140 6.1.1 met applicatiestart 0x26000.</p><p>Reset een nieuw bord twee keer volgens de handleiding. Gebruik bij een verbonden Stadia-puck de knop hieronder.</p>')+'<button id="dfu">'+t('Enter DFU mode','DFU-modus starten')+'</button><p>'+t('Save the UF2 and copy it to the puck drive containing INFO_UF2.TXT. After restart, reconnect in step 3.','Sla de UF2 op en kopieer hem naar het puckstation met INFO_UF2.TXT. Verbind na de herstart opnieuw in stap 3.')+'</p><a download class="primary" href="Stadia-XInput-nRF52840-1.0.uf2">'+t('Save UF2','UF2 opslaan')+'</a>',
+ t('<h2>Hold Stadia + Y for 2 seconds</h2><p>When the light pulses orange, keep the controller near the puck. Pairing is automatic. Leave Windows Bluetooth settings closed.</p><p>Move a stick and check that the report count increases. To switch controllers, turn off the saved controller first.</p>','<h2>Houd Stadia + Y 2 seconden vast</h2><p>Laat de controller bij de puck zodra het lampje oranje pulseert. Koppelen gaat automatisch. Laat het Bluetooth-menu van Windows gesloten.</p><p>Beweeg een stick en controleer of de teller oploopt. Zet de opgeslagen controller eerst uit als je wilt wisselen.</p>')+connectButton+'<button id="pair">'+t('Find another controller','Andere controller zoeken')+'</button>',
+ mapPanel(),
+ t('<h2>Press A and move both sticks</h2><p>Select the Xbox input below. If multiple pucks are connected, check which one responds. You can also use Win + R → joy.cpl.</p>','<h2>Druk op A en beweeg beide sticks</h2><p>Kies de Xbox-invoer hieronder. Controleer bij meerdere pucks welke reageert. Je kunt ook Win + R → joy.cpl gebruiken.</p>')+'<select aria-label="Gamepad" id="pads"></select><div id="live"></div><button disabled id="rumble">'+t('Test vibration','Trilling testen')+'</button><p>'+t('Change Capture and Assistant in Buttons.<br>Close this wizard to play.','Wijzig de twee extra knoppen onder Knoppen.<br>Sluit de wizard om te spelen.')+'</p>'
+ ][page]
+ $('#back').disabled=!page;$('#back').textContent=t('← Back','← Terug')
+ $('#next').textContent=page===4?t('Finish','Afronden'):t('Next →','Verder →')
+ $('#manual').href=t('Manual.txt','Handleiding.txt');$('#manual').textContent=t('Manual','Handleiding')
+ if($('#connect'))$('#connect').onclick=()=>port?closePort():openPort()
+ if($('#dfu'))$('#dfu').onclick=()=>action('DFU')
+ if($('#pair'))$('#pair').onclick=()=>action('PAIR')
+ if(page===3)initMap()
+ if($('#rumble'))$('#rumble').onclick=vibrate
+ controls()
+}
+function go(i){page=i;msg('');draw()}
+$('#lang').onclick=()=>{nl=!nl;localStorage.lang=nl?'nl':'en';go(page)}
+$('#back').onclick=()=>go(page-1)
+$('#next').onclick=async()=>{if(page<4)return go(page+1);await closePort();window.close();msg(t('Setup complete. You can close this window.','Klaar. Je kunt het venster sluiten.'))}
+async function closePort(){
+ const r=reader,p=port;completeMap(false);session++;port=reader=status=null;controls()
+ try{await r?.cancel()}catch{}
+ try{await p?.close()}catch{}
+}
+async function send(cmd){
+ const w=port.writable.getWriter()
+ try{await w.write(new TextEncoder().encode(cmd+'\n'))}finally{w.releaseLock()}
+}
+async function action(cmd){
+ if(!status||Date.now()-last>3500||!confirm(cmd==='DFU'?t('Restart this Stadia puck in UF2 mode?','Deze Stadia-puck herstarten in UF2-modus?'):t('Forget the saved controller address?','Opgeslagen controlleradres vergeten?')))return
+ try{await send(cmd);if(cmd==='DFU'){await closePort();msg(t('Look for the UF2 drive.','Zoek het UF2-station.'))}}catch{msg(t('Check the USB drive or reconnect.','Controleer het USB-station of verbind opnieuw.'))}
+}
+async function read(r,id){
+ let buf='',decoder=new TextDecoder()
+ try{while(id===session){
+  const {done,value}=await r.read();if(done||session!==id)break
+  let lines=(buf+decoder.decode(value,{stream:true})).split('\n');buf=lines.pop().slice(-300)
+  for(const l of lines){
+   if(l.startsWith('MAP ')){completeMap(l.trim()==='MAP OK '+waiting);continue}
+   const m=l.trim().match(/^Stadia v([0-9.]+) saved=([01]) connecting=[01] link=(\d+) ready=([01]) frames=(\d+) rumble=[01](?: keys=(\d+),(\d+))?$/)
+   if(m){status={version:m[1],saved:+m[2],link:+m[3],ready:+m[4],frames:+m[5],keys:m[6]&&keyboard[m[6]]&&keyboard[m[7]]?[m[6],m[7]]:null};last=Date.now();controls()}
+  }
+ }}catch{}finally{r.releaseLock();if(id===session)await closePort()}
+}
+async function openPort(){
+ msg('');working=true;controls()
+ try{
+  port=await navigator.serial.requestPort({filters:[{usbVendorId:0x045e,usbProductId:0x0e60}]})
+  await port.open({baudRate:115200});reader=port.readable.getReader()
+  const id=++session;read(reader,id)
+  last=Date.now();await send('STATUS')
+ }catch(e){await closePort();msg(t('No port opened. Use Edge or Chrome, close other serial tools or go to Firmware.','Geen poort geopend. Gebruik Edge of Chrome, sluit andere seriële tools of ga naar Firmware.'))}
+ finally{working=false;controls()}
+}
+setInterval(async()=>{
+ if(!port||working||!reader)return
+ if(Date.now()-last>4500){await closePort();msg(t('No Stadia reply. Check the port.','Geen Stadia-antwoord. Controleer de poort.'));return}
+ try{if(!port.writable.locked)await send('STATUS')}catch{await closePort()}
+},800)
+function gamepads(){return Array.from(navigator.getGamepads()).filter(g=>g&&g.mapping==='standard')}
+setInterval(()=>{
+ let s=$('#pads');if(!s)return
+ let list=gamepads(),ids=list.map(g=>g.index).join(',')
+ if(s.dataset.ids!==ids){
+  s.dataset.ids=ids;s.replaceChildren(...list.map(g=>new Option((g.index+1)+' · '+g.id,g.index)))
+  if(!list.length)s.add(new Option(t('Waiting for input','Wacht op invoer'),'-1'))
+ }
+ let g=list.find(g=>g.index===+s.value)
+ $('#rumble').disabled=!g?.vibrationActuator?.playEffect
+ $('#live').textContent=g?'L  '+g.axes.slice(0,2).map(x=>x.toFixed(2)).join('  ')+'   R  '+g.axes.slice(2,4).map(x=>x.toFixed(2)).join('  ')+'\n'+g.buttons.map((b,i)=>b.pressed?['A','B','X','Y','LB','RB','LT','RT','View','Menu','L3','R3','↑','↓','←','→','Guide'][i]:'').filter(Boolean).join(' '):''
+},70)
+async function vibrate(){
+ try{let g=gamepads().find(g=>g.index===+$('#pads').value)
+ let result=await g.vibrationActuator.playEffect('dual-rumble',{duration:350,strongMagnitude:.55,weakMagnitude:.4});if(result!=='complete')throw Error()
+ msg(t('Test sent. Check the controller for vibration.','Test verzonden. Controleer of je trilling voelt.'))}catch{msg(t('Vibration unavailable.','Trilling niet beschikbaar.'))}
+}
+draw()
