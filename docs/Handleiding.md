@@ -1,18 +1,18 @@
-# STADIA CONTROLLER FOR WINDOWS   /   1.1
+# STADIA CONTROLLER FOR WINDOWS   /   1.2
 Offline installatie voor Windows 10 en 11 • Edge of Chrome
 
 ## 01   CONTROLEER DE HARDWARE
 
 Je hebt een Stadia-controller nodig waarop de Bluetooth-firmware van Google al is geïnstalleerd. De oorspronkelijke wifi-firmware werkt niet met de puck. Dit pakket verandert de firmware van je controller niet.
 
-Gebruik een aparte nRF52840 Pro Micro met 32,768kHz-kristal, Adafruit UF2-bootloader, S140 6.1.1 en applicatiestart 0x26000. Gebruik een USB-datakabel. Controleer de borddocumentatie en INFO_UF2.TXT. Stop bij twijfel. Bewaar je vorige firmware en instellingen voordat je flasht.
+Gebruik een aparte nRF52840 Pro Micro met 32,768kHz-kristal, Adafruit UF2-bootloader, S140 6.1.2 en applicatiestart 0x26000. Gebruik een USB-datakabel. Controleer de borddocumentatie en INFO_UF2.TXT. Stop bij twijfel. Bewaar je vorige firmware en instellingen voordat je flasht.
 
 ## 02   INSTALLEER OP DE PUCK
 
-Heb je al versie 1.1 op de puck? Sla het flashen over. De installer plaatst alleen bestanden op je pc.
+Heb je al versie 1.2 op de puck? Sla het flashen over. De installer plaatst alleen bestanden op je pc.
 Verbind een bestaande Stadia-puck in stap 1 via de seriële USB-poort. Kies in stap 2 DFU-modus starten. Haal bij twijfel andere pucks uit je pc.
 Druk op een nieuw compatibel bord twee keer snel op reset. Heeft het bord geen knop en ondersteunt het een dubbele reset? Verbind dan de contacten met de opdruk RST en GND twee keer kort na elkaar. Raak RAW, B+ en VCC niet aan.
-Kopieer Stadia-XInput-nRF52840-1.1.uf2 naar het nieuwe station met INFO_UF2.TXT. Wacht tot het station verdwijnt. Verbind de puck na de herstart opnieuw met de wizard. Zet de UF2 nooit op de controller zelf.
+Kopieer Stadia-XInput-nRF52840-1.2.uf2 naar het nieuwe station met INFO_UF2.TXT. Wacht tot het station verdwijnt. Verbind de puck na de herstart opnieuw met de wizard. Zet de UF2 nooit op de controller zelf.
 
 ## 03   KOPPEL ÉÉN CONTROLLER
 
@@ -21,7 +21,9 @@ Wisselen? Zet de vorige controller uit, wacht tot de verbinding is verbroken en 
 
 BATTERIJPERCENTAGE
 
-Verbind de puck met de wizard. Het batterijpercentage van de Stadia-controller verschijnt onder de afbeelding op iedere stap. De puck vraagt het niveau elke 30 seconden op en verwerkt ook meldingen van de controller. Bij 20% of minder verschijnt een waarschuwing. Een streepje betekent dat er geen actuele meting is. De indicator werkt in de wizard. Windows ziet een bedrade Xbox-controller.
+Installeer de suite en flash de meegeleverde UF2 van versie 1.2 op de puck. Vink op Windows x64 tijdens de installatie “Batterij in taakbalk (x64, bij aanmelden)” aan. Je kunt Stadia Battery ook vanuit Start openen. Het getal bij de klok blijft zichtbaar als je de wizard sluit. Kijk eventueel bij de verborgen pictogrammen. Klik op het pictogram om automatisch starten te wijzigen of de app af te sluiten.
+
+De puck leest de batterij normaal elke 30 seconden uit. Rood betekent 20% of minder. Een streepje betekent dat er geen bevestigde meting is. De puck controleert de eerste meting en veranderingen van meer dan vijf procentpunten twee keer. Klopt het getal niet? Verbind de puck in de wizard en kies Batterijgegevens → Opnieuw meten. Vergelijk de laatste Bluetooth-meting met een eventuele recente melding. Herhaalde metingen van 10% blijven 10%.
 
 ## 04   KNOPPEN TOEWIJZEN
 

@@ -53,5 +53,5 @@ function refreshMap(){
  let chosen=$('#capture').value+' '+$('#assistant').value
  $('#save').disabled=!keys||!!waiting||chosen===keys.join(' ')||!chosen.trim()
  for(let e of [$('#capture'),$('#assistant'),$('#defaults')])e.disabled=!!waiting
- $('#hint').textContent=waiting?t('Saving…','Bezig met opslaan…'):keys?t('Choose a function for each button. The puck remembers your choices.','Kies per knop een functie. De puck onthoudt je keuzes.'):active?t('Update the puck to 1.1 in Firmware first.','Werk de puck eerst bij naar 1.1 via Firmware.'):t('Preview the options. Connecting loads the saved choices.','Bekijk de opties. Bij verbinden worden de opgeslagen keuzes geladen.')
+ $('#hint').textContent=waiting?t('Saving…','Bezig met opslaan…'):keys?t('Choose a function for each button. The puck remembers your choices.','Kies per knop een functie. De puck onthoudt je keuzes.'):active?t('Update the puck to 1.2 in Firmware first.','Werk de puck eerst bij naar 1.2 via Firmware.'):t('Preview the options. Connecting loads the saved choices.','Bekijk de opties. Bij verbinden worden de opgeslagen keuzes geladen.')
 }

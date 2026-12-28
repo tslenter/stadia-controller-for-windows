@@ -1,19 +1,21 @@
 ﻿Unicode true
 RequestExecutionLevel user
 !include "MUI2.nsh"
+!include "LogicLib.nsh"
+!include "x64.nsh"
 !include "StrFunc.nsh"
 ${StrRep}
 Name "Stadia Controller for Windows"
-OutFile "..\downloads\StadiaController-Windows-Setup-1.1.exe"
+OutFile "..\downloads\StadiaController-Windows-Setup-1.2.exe"
 InstallDir "$LOCALAPPDATA\Programs\Stadia Controller for Windows"
-BrandingText "Stadia Controller for Windows  /  XInput 1.1"
+BrandingText "Stadia Controller for Windows  /  XInput 1.2"
 SetCompressor /SOLID lzma
-VIProductVersion "1.1.0.0"
-VIAddVersionKey "ProductVersion" "1.1"
+VIProductVersion "1.2.0.0"
+VIAddVersionKey "ProductVersion" "1.2"
 VIAddVersionKey "ProductName" "Stadia Controller for Windows"
 VIAddVersionKey "FileDescription" "Stadia Controller for Windows Setup"
 VIAddVersionKey "LegalCopyright" "OpenPuck contributors • AGPL-3.0"
-VIAddVersionKey "FileVersion" "1.1"
+VIAddVersionKey "FileVersion" "1.2"
 !define MUI_ICON "Studio.ico"
 !define MUI_UNICON "Studio.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "Wizard.bmp"
@@ -45,6 +47,16 @@ LangString CoreFiles ${LANG_ENGLISH} "Setup wizard, firmware and manuals"
 LangString CoreFiles ${LANG_DUTCH} "Configurator, firmware en handleiding"
 LangString DesktopLink ${LANG_ENGLISH} "Create a desktop shortcut"
 LangString DesktopLink ${LANG_DUTCH} "Snelkoppeling op het bureaublad"
+LangString TrayOption ${LANG_ENGLISH} "Battery in taskbar (x64, start at sign-in)"
+LangString TrayOption ${LANG_DUTCH} "Batterij in taakbalk (x64, bij aanmelden)"
+!define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
+!macro StopMeter
+ FindWindow $0 "StadiaBatteryWindow12" "StadiaBattery"
+ ${If} $0 != 0
+  SendMessage $0 0x0010 0 0 /TIMEOUT=2500
+  Sleep 300
+ ${EndIf}
+!macroend
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\StadiaControllerWindows"
 Var Browser
 Var Args
@@ -78,6 +90,14 @@ FunctionEnd
 Section "$(CoreFiles)"
  SectionIn RO
  SetOutPath "$INSTDIR"
+ !insertmacro StopMeter
+ DeleteRegValue HKCU "${RUN}" "StadiaBattery"
+ Delete "$INSTDIR\Stadia-XInput-nRF52840-1.1.uf2"
+ ${If} ${RunningX64}
+  File "StadiaBattery.exe"
+  CreateDirectory "$SMPROGRAMS\Stadia Controller for Windows"
+  CreateShortCut "$SMPROGRAMS\Stadia Controller for Windows\Stadia Battery.lnk" "$INSTDIR\StadiaBattery.exe" "$Locale" "$INSTDIR\Studio.ico"
+ ${EndIf}
  Delete "$INSTDIR\Stadia-XInput-nRF52840-1.0.uf2"
  File "Studio.html"
  File "Studio.js"
@@ -85,7 +105,7 @@ Section "$(CoreFiles)"
  File "Pad.svg"
  File "Manual.txt"
  File "Studio.ico"
- File "..\downloads\Stadia-XInput-nRF52840-1.1.uf2"
+ File "..\downloads\Stadia-XInput-nRF52840-1.2.uf2"
  File "Handleiding.txt"
  File /oname=LICENSE.txt "..\LICENSE"
  ${StrRep} $1 "$INSTDIR" "\" "/"
@@ -102,14 +122,24 @@ Section "$(CoreFiles)"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  WriteRegStr HKCU "${KEY}" "DisplayName" "Stadia Controller for Windows"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Studio.ico"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.1"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.2"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  Delete "$DESKTOP\Stadia Controller for Windows.lnk"
 SectionEnd
 Section "$(DesktopLink)"
  CreateShortCut "$DESKTOP\Stadia Controller for Windows.lnk" "$Browser" "$Args" "$INSTDIR\Studio.ico"
 SectionEnd
+Section /o "$(TrayOption)" Tray
+ ${If} ${RunningX64}
+  WriteRegStr HKCU "${RUN}" "StadiaBattery" '"$INSTDIR\StadiaBattery.exe" $Locale'
+  Exec '"$INSTDIR\StadiaBattery.exe" $Locale'
+ ${EndIf}
+SectionEnd
 Section "Uninstall"
+ !insertmacro StopMeter
+ DeleteRegValue HKCU "${RUN}" "StadiaBattery"
+ Delete "$SMPROGRAMS\Stadia Controller for Windows\Stadia Battery.lnk"
+ Delete "$INSTDIR\StadiaBattery.exe"
  Delete "$INSTDIR\Manual.txt"
  Delete "$SMPROGRAMS\Stadia Controller for Windows\Manual.lnk"
  Delete "$DESKTOP\Stadia Controller for Windows.lnk"
@@ -122,7 +152,7 @@ Section "Uninstall"
  Delete "$INSTDIR\Keys.js"
  Delete "$INSTDIR\Pad.svg"
  Delete "$INSTDIR\Studio.ico"
- Delete "$INSTDIR\Stadia-XInput-nRF52840-1.1.uf2"
+ Delete "$INSTDIR\Stadia-XInput-nRF52840-1.2.uf2"
  Delete "$INSTDIR\Handleiding.txt"
  Delete "$INSTDIR\LICENSE.txt"
  Delete "$INSTDIR\Uninstall.exe"

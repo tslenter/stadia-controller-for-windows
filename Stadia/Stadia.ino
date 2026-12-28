@@ -45,23 +45,41 @@ static bool asked=false;
 static BLEClientService bas(0x180f);
 static BLEClientCharacteristic level(0x2a19);
 static Battery battery;
-static uint32_t nextBattery=0;
+static volatile uint32_t nextBattery=0;
+static volatile bool batteryDirty=false;
+static bool readable=false;
+static volatile int notified=-1;
+static volatile uint32_t notifiedAt=0;
+int trayBattery(){
+ if(!ready)return -2;
+ return battery.get(true,millis());
+}
 static void batteryChanged(BLEClientCharacteristic *c,uint8_t *p,uint16_t n){
  if(ready && linkId!=BLE_CONN_HANDLE_INVALID && linkId==c->connHandle() && n==1)
-  battery.sample(p[0],n,millis());
+  {if(p[0]<=100){notified=p[0];notifiedAt=millis();batteryDirty=true;}}
 }
 static void pollBattery(uint16_t h){
- if(!ready || h!=linkId || int32_t(millis()-nextBattery)<0)return;
+ if(!ready || h!=linkId)return;
+ if(batteryDirty){
+  batteryDirty=false;
+  if(readable)nextBattery=millis();
+  else if(notified>=0 && level.discovered())battery.sample((uint8_t)notified,1,notifiedAt);
+ }
+ if(int32_t(millis()-nextBattery)<0)return;
  nextBattery=millis()+30000u;
  if(!bas.discovered() && !bas.discover(h))return;
  if(!level.discovered()){
   if(!level.discover())return;
   if(level.properties()&CHR_PROPS_NOTIFY)level.enableNotify();
  }
- if(ready && h==linkId && (level.properties()&CHR_PROPS_READ)){
-  uint8_t value=255;
-  uint16_t n=level.read(&value,1);
-  if(ready && h==linkId)battery.sample(value,n,millis());
+ readable=level.properties()&CHR_PROPS_READ;
+ if(ready && h==linkId && readable){
+  uint8_t value[2]={255,255};
+  uint16_t n=level.read(value,2);
+  if(ready && h==linkId){
+   battery.sample(value[0],n,millis());
+   if(battery.candidate>=0||n!=1||value[0]>100)nextBattery=millis()+2500;
+  }
  }
 }
 static uint32_t lastMotor=0;
@@ -81,7 +99,7 @@ static void onConnect(uint16_t h){
  started=millis();asked=false;linkId=h;connecting=false;
 }
 static void onLost(uint16_t h,uint8_t reason){
- ready=false;battery.clear();linkId=BLE_CONN_HANDLE_INVALID;connecting=false;
+ ready=false;battery.clear();batteryDirty=false;notified=-1;readable=false;linkId=BLE_CONN_HANDLE_INVALID;connecting=false;
  uint8_t neutral[20]={0,20};sendPad(neutral);keysOff();
  Bluefruit.Scanner.start(0);
 }
@@ -148,11 +166,12 @@ static void console(){
     if(sscanf(cmd+4,"%3u %3u%c",&a,&b,&extra)!=2||!storeKeys(a,b))Serial.println("MAP ERROR");
     else Serial.printf("MAP OK %u %u\r\n",captureKey,assistantKey);
    }
+   if(!strcmp(cmd,"REFRESH")&&ready)nextBattery=millis();
    if(!strcmp(cmd,"DFU"))enterUf2Dfu();
    if(!strcmp(cmd,"PAIR")&&linkId==BLE_CONN_HANDLE_INVALID){
     InternalFS.remove(path);known=false;
    }
-   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.1 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,battery.get(ready,millis()));
+   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.2 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d raw=%d notify=%d\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,battery.get(ready,millis()),ready?int(battery.raw):-1,ready&&millis()-notifiedAt<75000u?int(notified):-1);
   }else if(len<15)cmd[len++]=k;
  }
 }

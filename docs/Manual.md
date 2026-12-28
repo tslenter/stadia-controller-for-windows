@@ -1,18 +1,18 @@
-# STADIA CONTROLLER FOR WINDOWS   /   1.1
+# STADIA CONTROLLER FOR WINDOWS   /   1.2
 Offline setup for Windows 10 and 11 • Edge or Chrome
 
 ## 01   CHECK YOUR HARDWARE
 
 You need a Stadia Controller already running Google's Bluetooth firmware. The original Wi-Fi firmware cannot connect. This package does not convert or update your controller.
 
-Use a separate nRF52840 Pro Micro with a 32.768 kHz crystal, Adafruit UF2 bootloader, S140 6.1.1 and application offset 0x26000. Use a USB data cable. Check the board documentation and INFO_UF2.TXT. Stop if compatibility is uncertain. Save your previous firmware and settings before flashing.
+Use a separate nRF52840 Pro Micro with a 32.768 kHz crystal, Adafruit UF2 bootloader, S140 6.1.2 and application offset 0x26000. Use a USB data cable. Check the board documentation and INFO_UF2.TXT. Stop if compatibility is uncertain. Save your previous firmware and settings before flashing.
 
 ## 02   INSTALL ON THE PUCK
 
-If your puck already runs 1.1, skip flashing. Setup installs files only.
+If your puck already runs 1.2, skip flashing. Setup installs files only.
 For an existing Stadia puck, connect its USB serial port in step 1 and select Enter DFU mode in step 2. Unplug other pucks if uncertain.
 For a new compatible board, double-tap its reset button. On boards without a button, briefly bridge the pads marked RST and GND twice in quick succession if your board supports double reset. Avoid RAW, B+ and VCC.
-Copy Stadia-XInput-nRF52840-1.1.uf2 to the new drive containing INFO_UF2.TXT. Wait for the drive to disappear. Reconnect in the wizard after restart. Never copy this UF2 to the controller itself.
+Copy Stadia-XInput-nRF52840-1.2.uf2 to the new drive containing INFO_UF2.TXT. Wait for the drive to disappear. Reconnect in the wizard after restart. Never copy this UF2 to the controller itself.
 
 ## 03   PAIR ONE CONTROLLER
 
@@ -21,7 +21,9 @@ To change controllers, switch off the old one, wait for disconnection and choose
 
 BATTERY LEVEL
 
-Connect the puck to the wizard. The Stadia Controller battery percentage appears under the illustration on every step. The puck checks every 30 seconds and also accepts battery notifications. A warning appears at 20% or less. A dash means no current reading. The indicator runs in the wizard. Windows sees a wired Xbox controller.
+Install the 1.2 suite and flash the included 1.2 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Click the icon to change startup or exit.
+
+The puck normally reads the battery every 30 seconds. Red means 20% or less. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. Repeated readings of 10% remain 10%.
 
 ## 04   BUTTON MAPPER
 
