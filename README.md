@@ -5,7 +5,7 @@
 Play Windows games wirelessly with a Stadia Controller and a dedicated USB puck. The puck sends Xbox 360 input directly to Windows. You can close the wizard before playing.
 
 > [!IMPORTANT]
-> **Your Stadia Controller must already have Google's Bluetooth firmware installed.**
+> **Your Stadia Controller must already have Google's Bluetooth firmware installed. (https://christopherklay.github.io/stadiacontroller/)**
 > The original Wi-Fi mode is incompatible. The UF2 updates only the puck. [Google · Bluetooth](https://support.google.com/stadia/answer/13067284?hl=en)
 
 [![Windows installer](docs/setup-en.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.4/StadiaController-Windows-Setup-1.4.exe) [![UF2](docs/uf2-en.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.4/Stadia-XInput-nRF52840-1.4.uf2)
