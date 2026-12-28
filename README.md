@@ -8,19 +8,19 @@ Play Windows games wirelessly with a Stadia Controller and a dedicated USB puck.
 > **Your Stadia Controller must already have Google's Bluetooth firmware installed.**
 > The original Wi-Fi mode is incompatible. The UF2 updates only the puck. [Google · Bluetooth](https://support.google.com/stadia/answer/13067284?hl=en)
 
-[![Windows installer](docs/setup-en.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.3/StadiaController-Windows-Setup-1.3.exe) [![UF2](docs/uf2-en.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.3/Stadia-XInput-nRF52840-1.3.uf2)
+[![Windows installer](docs/setup-en.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.4/StadiaController-Windows-Setup-1.4.exe) [![UF2](docs/uf2-en.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.4/Stadia-XInput-nRF52840-1.4.uf2)
 
-**1.3** · Windows 10 / 11 · Offline setup includes the UF2 · [Manual](docs/Manual.md) · [SHA-256](downloads/SHA256SUMS)
+**1.4** · Windows 10 / 11 · Offline setup includes the UF2 · [Manual](docs/Manual.md) · [SHA-256](downloads/SHA256SUMS)
 
 The installer is unsigned. The wizard uses Edge or Chrome. No Steam client or Bluetooth adapter on the PC is required.
 
-## Battery level · 1.3
+## Battery level · 1.4
 
-Install the 1.3 suite and flash the included 1.3 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Click the icon to change startup or exit.
+Install the 1.4 suite and flash the included 1.4 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Click the icon to change startup or exit.
 
-The puck normally reads the battery every 30 seconds. Red means 20% or less. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. If the latest notification and reading differ by more than five points, the display waits for agreement or for the notification to expire. Repeated readings of 10% remain 10%.
+The puck normally reads the battery every 30 seconds. Green starts at 20%, orange covers 10–19%, red means below 10%. At 100% the app shows Full. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. If the latest notification and reading differ by more than five points, the display waits for agreement or for the notification to expire. Repeated readings of 10% remain 10%.
 
-Connect wirelessly first, then attach a USB-C wall charger. Check the wizard or hover over the tray icon. Charging status requires a readable Bluetooth Battery Level Status characteristic. Unknown means the puck cannot verify charging. If stuck at 10%, compare the two values under Battery details before and after charging and reconnecting.
+Connect wirelessly first, then attach a USB-C wall charger. Check the wizard or hover over the tray icon. A direct Bluetooth charging status takes priority. Otherwise, two increases within ten minutes without a drop show “Probably charging”. Equal readings are fine. This estimate clears on a decrease, disconnect, stale data or ten minutes without another rise. Unknown does not rule out charging. If stuck at 10%, compare the two values under Battery details before and after charging and reconnecting.
 
 Preview with simulated data.
 
@@ -29,7 +29,7 @@ Preview with simulated data.
 ## Start playing
 
 1. Install the suite. Connect a dedicated nRF52840 Pro Micro with a USB data cable.
-2. Follow Firmware in the wizard. Copy the UF2 to the bootloader drive once. Skip this if the puck already runs 1.3.
+2. Follow Firmware in the wizard. Copy the UF2 to the bootloader drive once. Skip this if the puck already runs 1.4.
 3. Hold **Stadia + Y** for two seconds until the light pulses orange. The puck pairs automatically. Move a stick and check the report counter.
 4. Test in the wizard or press **Win + R** and run `joy.cpl`.
 

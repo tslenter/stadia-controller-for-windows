@@ -1,3 +1,4 @@
+#include <initializer_list>
 #include "Stadia/battery.h"
 #include "Tray/meter.h"
 #include <cassert>
@@ -24,4 +25,26 @@ int main(){
  }
  buf[5]=2;buf[6]=10;buf[7]=1;assert(parseMeter(buf,9)==10);
  buf[1]=0;assert(parseMeter(buf,9)==-3);assert(parseMeter(buf,8)==-3);
+
+ for(uint32_t start: {0u,0xffff0000u}){
+  b.clear();b.sample(17,1,start);b.sample(17,1,start+2500);
+  b.sample(18,1,start+30000);b.sample(18,1,start+60000);
+  assert(!b.state(0,start+60000));
+  b.sample(19,1,start+90000);
+  assert(b.state(0,start+90000)==4);
+  for(unsigned d=1;d<=3;d++)assert(b.state(d,start+90000)==d);
+  assert(!b.state(0,start+165000));
+  for(unsigned i=1;i<=20;i++){
+   b.sample(19,1,start+90000+i*30000);
+   assert(b.state(0,start+90000+i*30000)==(i<20?4:0));
+  }
+  b.sample(20,1,start+720000);b.sample(21,1,start+750000);
+  assert(b.state(0,start+750000)==4);
+  b.sample(20,1,start+780000);assert(!b.state(0,start+780000));
+  b.sample(21,1,start+810000);b.clear();assert(!b.state(0,start+810001));
+  b.sample(98,1,start);b.sample(98,1,start+2500);
+  b.sample(99,1,start+30000);b.sample(100,1,start+60000);
+  assert(b.get(true,start+60000)==100&&!b.state(0,start+60000));
+ }
+ assert(meterPower(16|8|4)==4 && meterPower(8|4|1)==1 && meterPower(8)==0);
 }

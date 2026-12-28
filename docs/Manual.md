@@ -1,4 +1,4 @@
-# STADIA CONTROLLER FOR WINDOWS   /   1.3
+# STADIA CONTROLLER FOR WINDOWS   /   1.4
 Offline setup for Windows 10 and 11 • Edge or Chrome
 
 ## 01   CHECK YOUR HARDWARE
@@ -9,10 +9,10 @@ Use a separate nRF52840 Pro Micro with a 32.768 kHz crystal, Adafruit UF2 bootlo
 
 ## 02   INSTALL ON THE PUCK
 
-If your puck already runs 1.3, skip flashing. Setup installs files only.
+If your puck already runs 1.4, skip flashing. Setup installs files only.
 For an existing Stadia puck, connect its USB serial port in step 1 and select Enter DFU mode in step 2. Unplug other pucks if uncertain.
 For a new compatible board, double-tap its reset button. On boards without a button, briefly bridge the pads marked RST and GND twice in quick succession if your board supports double reset. Avoid RAW, B+ and VCC.
-Copy Stadia-XInput-nRF52840-1.3.uf2 to the new drive containing INFO_UF2.TXT. Wait for the drive to disappear. Reconnect in the wizard after restart. Never copy this UF2 to the controller itself.
+Copy Stadia-XInput-nRF52840-1.4.uf2 to the new drive containing INFO_UF2.TXT. Wait for the drive to disappear. Reconnect in the wizard after restart. Never copy this UF2 to the controller itself.
 
 ## 03   PAIR ONE CONTROLLER
 
@@ -21,11 +21,11 @@ To change controllers, switch off the old one, wait for disconnection and choose
 
 BATTERY LEVEL
 
-Install the 1.3 suite and flash the included 1.3 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Click the icon to change startup or exit.
+Install the 1.4 suite and flash the included 1.4 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Click the icon to change startup or exit.
 
-The puck normally reads the battery every 30 seconds. Red means 20% or less. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. If the latest notification and reading differ by more than five points, the display waits for agreement or for the notification to expire. Repeated readings of 10% remain 10%.
+The puck normally reads the battery every 30 seconds. Green starts at 20%, orange covers 10–19%, red means below 10%. At 100% the app shows Full. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. If the latest notification and reading differ by more than five points, the display waits for agreement or for the notification to expire. Repeated readings of 10% remain 10%.
 
-Connect wirelessly first, then attach a USB-C wall charger. Check the wizard or hover over the tray icon. Charging status requires a readable Bluetooth Battery Level Status characteristic. Unknown means the puck cannot verify charging. If stuck at 10%, compare the two values under Battery details before and after charging and reconnecting.
+Connect wirelessly first, then attach a USB-C wall charger. Check the wizard or hover over the tray icon. A direct Bluetooth charging status takes priority. Otherwise, two increases within ten minutes without a drop show “Probably charging”. Equal readings are fine. This estimate clears on a decrease, disconnect, stale data or ten minutes without another rise. Unknown does not rule out charging. If stuck at 10%, compare the two values under Battery details before and after charging and reconnecting.
 
 ## 04   BUTTON MAPPER
 

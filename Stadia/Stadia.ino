@@ -52,13 +52,18 @@ static BLEClientCharacteristic powerState(0x2bed);
 static bool checkedPower=false;
 static volatile uint8_t charging=0;
 static volatile uint32_t powerAt=0;
-static uint8_t chargeState(){return ready&&millis()-powerAt<75000u?charging:0;}
+static Battery battery;
+static uint8_t chargeState(){
+ uint32_t now=millis();
+ return ready?battery.state(now-powerAt<75000u?charging:0,now):0;
+}
 uint8_t trayFlags(){
  bool steam=steamPending&&millis()-steamTime<3000u&&ready&&homeKey==232;
  steamPending=false;
- return chargeState()|(steam?4:0)|(homeKey==232?8:0);
+ uint8_t state=chargeState();
+ return (state==4?16:state)|(steam?4:0)|(homeKey==232?8:0);
 }
-static Battery battery;
+
 static volatile uint32_t nextBattery=0;
 static volatile bool batteryDirty=false;
 static bool readable=false;
@@ -199,7 +204,7 @@ static void console(){
    if(!strcmp(cmd,"PAIR")&&linkId==BLE_CONN_HANDLE_INVALID){
     InternalFS.remove(path);known=false;
    }
-   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.3 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d raw=%d notify=%d home=%u charge=%u\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,ready?trayBattery():-1,ready?int(battery.raw):-1,ready&&millis()-notifiedAt<75000u?int(notified):-1,homeKey,chargeState());
+   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.4 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d raw=%d notify=%d home=%u charge=%u\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,ready?trayBattery():-1,ready?int(battery.raw):-1,ready&&millis()-notifiedAt<75000u?int(notified):-1,homeKey,chargeState());
   }else if(len<15)cmd[len++]=k;
  }
 }

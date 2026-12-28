@@ -22,7 +22,7 @@ static int query(void){
  if(!HidD_GetFeature(device,data,9))return -3;
  int level=parseMeter(data,9);
  if(level!=-3&&data[5]==2){
-  power=data[7]&3;fast=(data[7]&8)!=0;
+  power=meterPower(data[7]);fast=(data[7]&8)!=0;
   if((data[7]&12)==12&&level!=-2){
    if((INT_PTR)ShellExecuteW(NULL,L"open",L"steam://open/main",NULL,NULL,SW_SHOWNORMAL)<=32)
     MessageBoxW(NULL,txt(L"Could not open Steam.",L"Steam openen mislukt."),NAME,MB_ICONWARNING);
@@ -78,11 +78,18 @@ static HICON number(int value){
  HGDIOBJ old=SelectObject(dc,mask);PatBlt(dc,0,0,48,48,BLACKNESS);
  SelectObject(dc,image);
  RECT r={0,0,48,48};
- HBRUSH bg=CreateSolidBrush(value<0?RGB(73,79,99):value<=20?RGB(175,46,9):RGB(0,93,76));
+ HBRUSH bg=CreateSolidBrush(value<0?RGB(73,79,99):value<10?RGB(184,25,48):value<20?RGB(179,75,0):RGB(0,93,76));
  FillRect(dc,&r,bg);DeleteObject(bg);SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(255,255,255));
  HFONT f=CreateFontW(value==100?-27:-39,0,0,0,FW_BOLD,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Arial");
  HGDIOBJ of=SelectObject(dc,f);DrawTextW(dc,s,-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
  SelectObject(dc,of);SelectObject(dc,old);DeleteObject(f);
+ if(value>=0&&value<100&&(power==1||power==4)){
+  POINT bolt[]={{37,0},{47,0},{42,8},{48,8},{35,22},{38,12},{32,12}};
+  HBRUSH yellow=CreateSolidBrush(RGB(255,230,60));
+  HGDIOBJ ob=SelectObject(dc,yellow),op=SelectObject(dc,GetStockObject(BLACK_PEN));
+  SelectObject(dc,image);Polygon(dc,bolt,7);SelectObject(dc,old);
+  SelectObject(dc,ob);SelectObject(dc,op);DeleteObject(yellow);
+ }
  ICONINFO ii={TRUE,0,0,mask,image};HICON ico=CreateIconIndirect(&ii);
  DeleteObject(image);DeleteObject(mask);DeleteDC(dc);ReleaseDC(NULL,screen);return ico;
 }
@@ -94,8 +101,8 @@ static void refresh(void){
  if(ni.hIcon)DestroyIcon(ni.hIcon);
  ni.hIcon=number(n);
  if(n>=0)swprintf(ni.szTip,128,L"Stadia  \x2022  %d%%",n);
- else lstrcpynW(ni.szTip,n==-3?txt(L"Connect a Stadia 1.3 puck",L"Sluit een Stadia 1.3-puck aan"):n==-2?txt(L"Stadia controller offline",L"Stadia-controller offline"):txt(L"Waiting for a battery reading",L"Wachten op batterijmeting"),128);
- if(n>=0)lstrcatW(ni.szTip,power==1?txt(L" - Charging",L" - Bezig met opladen"):power?txt(L" - Discharging",L" - Ontladen"):txt(L" - Charging status unknown",L" - Laadstatus onbekend"));
+ else lstrcpynW(ni.szTip,n==-3?txt(L"Connect a Stadia 1.4 puck",L"Sluit een Stadia 1.4-puck aan"):n==-2?txt(L"Stadia controller offline",L"Stadia-controller offline"):txt(L"Waiting for a battery reading",L"Wachten op batterijmeting"),128);
+ if(n>=0)lstrcatW(ni.szTip,n==100?txt(L" - Full",L" - Vol"):power==4?txt(L" - Probably charging",L" - Waarschijnlijk aan het opladen"):power==1?txt(L" - Charging",L" - Bezig met opladen"):power?txt(L" - Discharging",L" - Ontladen"):txt(L" - Charging status unknown",L" - Laadstatus onbekend"));
  added=Shell_NotifyIconW(added?NIM_MODIFY:NIM_ADD,&ni);displayed=n;
 }
 static BOOL startup(void){
