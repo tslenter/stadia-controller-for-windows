@@ -12,10 +12,10 @@ exit /b %RC%
 $ErrorActionPreference='Stop'
 $repo='tslenter/stadia-controller-for-windows'
 $url="https://github.com/$repo"
-$tag='v1.2'
-$base='5495e3a136be2b114a4a1db8d1701f2eeb1725ae'
+$tag='v1.3'
+$base='70b0fd8f009d3ec6dd88625aae37c7d0278c20e3'
 $root=(Get-Location).Path
-$work=Join-Path $env:TEMP ('Stadia12-'+[guid]::NewGuid().ToString('N'))
+$work=Join-Path $env:TEMP ('Stadia13-'+[guid]::NewGuid().ToString('N'))
 $nl=(Read-Host '1. English / 2. Nederlands [1]') -eq '2'
 function Say($en,$du){if($nl){$du}else{$en}}
 function RunCmd([string]$program,[string[]]$argv){
@@ -48,7 +48,7 @@ try{
  Set-Location -LiteralPath $work
  RunCmd git @('config','core.autocrlf','false')
  $head=(RunCmd git @('rev-parse','HEAD')).Trim()
- $old=@('downloads/Stadia-XInput-nRF52840-1.1.uf2','downloads/StadiaController-Windows-Setup-1.1.exe')
+ $old=@('downloads/Stadia-XInput-nRF52840-1.2.uf2','downloads/StadiaController-Windows-Setup-1.2.exe')
  foreach($f in $files){
   $dest=Join-Path $work $f
   $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
@@ -68,13 +68,13 @@ try{
  if($diff -and $head -ne $base){throw (Say 'Main changed since packaging. Review changes before publishing.' 'Main is sinds het inpakken gewijzigd. Controleer eerst de wijzigingen.')}
  RunCmd git @('--no-pager','diff','--cached','--stat')
  Write-Host "$url / $tag"
- if((Read-Host (Say 'Publish main and release v1.2? [y/N]' 'Main en release v1.2 publiceren? [j/N]')) -notmatch '^[yj]$'){exit 0}
+ if((Read-Host (Say 'Publish main and release v1.3? [y/N]' 'Main en release v1.3 publiceren? [j/N]')) -notmatch '^[yj]$'){exit 0}
  if($diff){
-  RunCmd git @('-c','user.name=tslenter','-c','user.email=tslenter@users.noreply.github.com','commit','-m','Stadia Controller for Windows 1.2 - battery indicator')
+  RunCmd git @('-c','user.name=tslenter','-c','user.email=tslenter@users.noreply.github.com','commit','-m','Stadia Controller for Windows 1.3 - Stadia button and power status')
   RunCmd git @('-c','credential.helper=','-c','credential.helper=!gh auth git-credential','push','origin','main')
  }
  $commit=(RunCmd git @('rev-parse','HEAD')).Trim()
- RunCmd gh @('release','create',$tag,'-R',$repo,'--target',$commit,'--title','Stadia Controller for Windows 1.2','--notes-file','RELEASE.md','downloads/StadiaController-Windows-Setup-1.2.exe','downloads/Stadia-XInput-nRF52840-1.2.uf2','downloads/SHA256SUMS')
+ RunCmd gh @('release','create',$tag,'-R',$repo,'--target',$commit,'--title','Stadia Controller for Windows 1.3','--notes-file','RELEASE.md','downloads/StadiaController-Windows-Setup-1.3.exe','downloads/Stadia-XInput-nRF52840-1.3.uf2','downloads/SHA256SUMS')
  Write-Host "$url/releases/tag/$tag"
  exit 0
 }catch{

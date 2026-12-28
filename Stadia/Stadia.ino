@@ -6,29 +6,33 @@
 #include "pad.h"
 #include "battery.h"
 #include "shortcuts.h"
-extern void configureKeys(uint8_t,uint8_t);
+extern void configureKeys(uint8_t,uint8_t,uint8_t);
+static volatile uint8_t homeKey=2;
+static volatile bool homeDown=false,steamPending=false;
+static volatile uint32_t steamTime=0;
 static uint8_t captureKey=1,assistantKey=227;
 static const char* mapping="/stadia.keys";
 static bool loadMapping(const char* name,uint8_t *data){
  Adafruit_LittleFS_Namespace::File f(InternalFS);
  if(!f.open(name,Adafruit_LittleFS_Namespace::FILE_O_READ))return false;
- bool ok=f.read(data,4)==4 && data[0]==0x53 && data[3]==(data[0]^data[1]^data[2]) && validKey(data[1]) && validKey(data[2]);
+ int n=f.read(data,5);
+ bool ok=decodeMapping(data,n);
  f.close();return ok;
 }
-static void applyMapping(uint8_t a,uint8_t b){
- captureKey=a;assistantKey=b;configureKeys(a,b);
+static void applyMapping(uint8_t a,uint8_t b,uint8_t c){
+ captureKey=a;assistantKey=b;homeKey=c;steamPending=false;configureKeys(a,b,c);
 }
-static bool storeKeys(unsigned a,unsigned b){
- if(!validKey(a)||!validKey(b))return false;
- if(a==captureKey&&b==assistantKey)return true;
+static bool storeKeys(unsigned a,unsigned b,unsigned c){
+ if(!validKey(a)||!validKey(b)||!validHome(c))return false;
+ if(a==captureKey&&b==assistantKey&&c==homeKey)return true;
  const char* temp="/stadia.tmp";
- uint8_t data[4]={0x53,(uint8_t)a,(uint8_t)b,(uint8_t)(0x53^a^b)},verify[4];
+ uint8_t data[5]={0x54,(uint8_t)a,(uint8_t)b,(uint8_t)c,(uint8_t)(0x54^a^b^c)},verify[5]={};
  InternalFS.remove(temp);
  Adafruit_LittleFS_Namespace::File f(InternalFS);
  if(!f.open(temp,Adafruit_LittleFS_Namespace::FILE_O_WRITE))return false;
- bool ok=f.write(data,4)==4;f.close();
- if(!ok||!loadMapping(temp,verify)||memcmp(data,verify,4)||!InternalFS.rename(temp,mapping))return false;
- applyMapping(a,b);return true;
+ bool ok=f.write(data,5)==5;f.close();
+ if(!ok||!loadMapping(temp,verify)||memcmp(data,verify,5)||!InternalFS.rename(temp,mapping))return false;
+ applyMapping(a,b,c);return true;
 }
 
 extern void startUSB(),usbTick(),sendPad(const uint8_t*);
@@ -44,6 +48,16 @@ static volatile uint32_t started=0,frames=0;
 static bool asked=false;
 static BLEClientService bas(0x180f);
 static BLEClientCharacteristic level(0x2a19);
+static BLEClientCharacteristic powerState(0x2bed);
+static bool checkedPower=false;
+static volatile uint8_t charging=0;
+static volatile uint32_t powerAt=0;
+static uint8_t chargeState(){return ready&&millis()-powerAt<75000u?charging:0;}
+uint8_t trayFlags(){
+ bool steam=steamPending&&millis()-steamTime<3000u&&ready&&homeKey==232;
+ steamPending=false;
+ return chargeState()|(steam?4:0)|(homeKey==232?8:0);
+}
 static Battery battery;
 static volatile uint32_t nextBattery=0;
 static volatile bool batteryDirty=false;
@@ -52,7 +66,10 @@ static volatile int notified=-1;
 static volatile uint32_t notifiedAt=0;
 int trayBattery(){
  if(!ready)return -2;
- return battery.get(true,millis());
+ int value=battery.get(true,millis());
+ int recent=notified;
+ if(value>=0&&recent>=0&&millis()-notifiedAt<75000u&&abs(value-recent)>5)return -1;
+ return value;
 }
 static void batteryChanged(BLEClientCharacteristic *c,uint8_t *p,uint16_t n){
  if(ready && linkId!=BLE_CONN_HANDLE_INVALID && linkId==c->connHandle() && n==1)
@@ -71,6 +88,13 @@ static void pollBattery(uint16_t h){
  if(!level.discovered()){
   if(!level.discover())return;
   if(level.properties()&CHR_PROPS_NOTIFY)level.enableNotify();
+ }
+ if(!checkedPower){powerState.discover();checkedPower=true;}
+ if(powerState.discovered()&&(powerState.properties()&CHR_PROPS_READ)){
+  uint8_t data[8]={};
+  uint16_t size=powerState.read(data,sizeof data);
+  if(!ready||h!=linkId)return;
+  charging=parseCharge(data,size);powerAt=millis();
  }
  readable=level.properties()&CHR_PROPS_READ;
  if(ready && h==linkId && readable){
@@ -99,15 +123,19 @@ static void onConnect(uint16_t h){
  started=millis();asked=false;linkId=h;connecting=false;
 }
 static void onLost(uint16_t h,uint8_t reason){
- ready=false;battery.clear();batteryDirty=false;notified=-1;readable=false;linkId=BLE_CONN_HANDLE_INVALID;connecting=false;
+ ready=false;homeDown=steamPending=false;checkedPower=false;charging=0;battery.clear();batteryDirty=false;notified=-1;readable=false;linkId=BLE_CONN_HANDLE_INVALID;connecting=false;
  uint8_t neutral[20]={0,20};sendPad(neutral);keysOff();
  Bluefruit.Scanner.start(0);
 }
 static void input(BLEClientCharacteristic *c,uint8_t *p,uint16_t n){
  uint8_t x[20];
  if(linkId!=BLE_CONN_HANDLE_INVALID && c->connHandle()==linkId && convert(x,p,n)){
+  bool down=x[3]&4;
+  if(homeKey!=2)x[3]&=~4;
+  if(down&&!homeDown&&homeKey==232){steamTime=millis();steamPending=true;}
+  homeDown=down;
   sendPad(x);frames++;
-  keysUpdate(p[n==11?2:1]&3);
+  keysUpdate((p[n==11?2:1]&3)|(down?4:0));
  }
 }
 static bool configurePad(uint16_t h){
@@ -138,12 +166,12 @@ void setup(){
  xTaskCreate(pump,"xpad",512,nullptr,2,nullptr);
  Bluefruit.autoConnLed(false);
  if(!Bluefruit.begin(0,1))return;
- uint8_t cfg[4];if(loadMapping(mapping,cfg))applyMapping(cfg[1],cfg[2]);
+ uint8_t cfg[5]={};if(loadMapping(mapping,cfg))applyMapping(cfg[1],cfg[2],cfg[3]);
  Bluefruit.setName("Stadia XInput");
  Bluefruit.Security.setIOCaps(false,false,false);
  Adafruit_LittleFS_Namespace::File f(InternalFS);
  if(f.open(path,Adafruit_LittleFS_Namespace::FILE_O_READ)){known=f.read((uint8_t*)&saved,sizeof(saved))==sizeof(saved);f.close();}
- bas.begin();level.begin(&bas);level.setNotifyCallback(batteryChanged);
+ bas.begin();powerState.begin(&bas);level.begin(&bas);level.setNotifyCallback(batteryChanged);
  hid.begin();rep1.begin(&hid);rep2.begin(&hid);
  rep1.setNotifyCallback(input);rep2.setNotifyCallback(input);
  Bluefruit.Central.setConnInterval(6,12);
@@ -162,16 +190,16 @@ static void console(){
   if(k==10||k==13){
    cmd[len]=0;len=0;
    if(!strncmp(cmd,"MAP ",4)){
-    unsigned a,b;char extra;
-    if(sscanf(cmd+4,"%3u %3u%c",&a,&b,&extra)!=2||!storeKeys(a,b))Serial.println("MAP ERROR");
-    else Serial.printf("MAP OK %u %u\r\n",captureKey,assistantKey);
+    unsigned a,b,c;char extra;
+    if(sscanf(cmd+4,"%3u %3u %3u%c",&a,&b,&c,&extra)!=3||!storeKeys(a,b,c))Serial.println("MAP ERROR");
+    else Serial.printf("MAP OK %u %u %u\r\n",captureKey,assistantKey,homeKey);
    }
    if(!strcmp(cmd,"REFRESH")&&ready)nextBattery=millis();
    if(!strcmp(cmd,"DFU"))enterUf2Dfu();
    if(!strcmp(cmd,"PAIR")&&linkId==BLE_CONN_HANDLE_INVALID){
     InternalFS.remove(path);known=false;
    }
-   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.2 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d raw=%d notify=%d\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,battery.get(ready,millis()),ready?int(battery.raw):-1,ready&&millis()-notifiedAt<75000u?int(notified):-1);
+   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.3 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d raw=%d notify=%d home=%u charge=%u\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,ready?trayBattery():-1,ready?int(battery.raw):-1,ready&&millis()-notifiedAt<75000u?int(notified):-1,homeKey,chargeState());
   }else if(len<15)cmd[len++]=k;
  }
 }

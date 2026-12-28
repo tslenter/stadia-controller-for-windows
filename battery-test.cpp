@@ -18,5 +18,10 @@ int main(){
  b.clear();b.sample(17,1,0xfffff000u);b.sample(17,1,5);assert(b.get(true,25)==17);
  unsigned char buf[]={0,'S','X','B','T',1,0,1,2};
  for(int i=0;i<=255;i++){buf[6]=i;assert(parseMeter(buf,9)==(i<=100?i:i==254?-2:-1));}
+ for(int i=0;i<4;i++){
+  uint8_t d[]={0,(uint8_t)((i<<5)|1),0};
+  assert(parseCharge(d,3)==i&&parseCharge(d,2)==0);
+ }
+ buf[5]=2;buf[6]=10;buf[7]=1;assert(parseMeter(buf,9)==10);
  buf[1]=0;assert(parseMeter(buf,9)==-3);assert(parseMeter(buf,8)==-3);
 }

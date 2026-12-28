@@ -15,21 +15,23 @@ const english={0:'Disabled',44:'Space',52:'Apostrophe',53:'Grave accent',54:'Com
 function label(k){return nl?(k===227?'Windows-toets (links)':keyboard[k]):english[k]||keyboard[k]}
 let waiting='',timeout
 function mapPanel(){
- return '<h2>'+t('Keyboard shortcuts','Toetsenbordfuncties')+'</h2><p id="hint"></p>'+
+ return '<h2>'+t('Button assignments','Knoptoewijzing')+'</h2><p id="hint"></p>'+
  '<label>'+t('Capture · square','Capture · vierkant')+'<select id="capture"></select></label>'+
  '<label>'+t('Assistant · four dots','Assistent · vier bolletjes')+'<select id="assistant"></select></label>'+
+ '<label>Stadia<select id="home"></select></label>'+
  '<button id="save" class="primary">'+t('Save to puck','Opslaan op puck')+'</button><button id="defaults">'+t('Defaults','Standaard')+'</button><br>'+connectButton
 }
 function initMap(){
- for(const el of [$('#capture'),$('#assistant')]){
+ for(const el of [$('#capture'),$('#assistant'),$('#home')]){
+  if(el.id==='home')for(const [v,s] of [[2,'Xbox Guide'],[232,'Steam · Stadia Battery'],[3,'Xbox Game Bar (Win + G)']])el.add(new Option(s,v))
   for(const k of [1,227,0,...keyboard.map((v,k)=>k).filter(k=>k>1&&k!==227)])el.add(new Option(label(k),k))
   el.onchange=()=>{msg('');refreshMap()}
  }
- $('#capture').value=1;$('#assistant').value=227
- $('#defaults').onclick=()=>{$('#capture').value=1;$('#assistant').value=227;msg('');refreshMap()}
+ $('#capture').value=1;$('#assistant').value=227;$('#home').value=2
+ $('#defaults').onclick=()=>{$('#capture').value=1;$('#assistant').value=227;$('#home').value=2;msg('');refreshMap()}
  $('#save').onclick=async()=>{
   if(!status?.keys||waiting||Date.now()-last>3500)return
-  waiting=$('#capture').value+' '+$('#assistant').value
+  waiting=$('#capture').value+' '+$('#assistant').value+' '+$('#home').value
   refreshMap()
   timeout=setTimeout(()=>completeMap(false),3500)
   try{await send('MAP '+waiting)}catch{completeMap(false)}
@@ -47,11 +49,11 @@ function refreshMap(){
  let active=status&&Date.now()-last<3500, keys=active&&status.keys
  let id=keys?session+'-'+keys.join(','):''
  if(keys&&$('#save').dataset.loaded!==id){
-  $('#capture').value=keys[0];$('#assistant').value=keys[1]
+  $('#capture').value=keys[0];$('#assistant').value=keys[1];$('#home').value=keys[2]
  }
  $('#save').dataset.loaded=id
- let chosen=$('#capture').value+' '+$('#assistant').value
+ let chosen=$('#capture').value+' '+$('#assistant').value+' '+$('#home').value
  $('#save').disabled=!keys||!!waiting||chosen===keys.join(' ')||!chosen.trim()
- for(let e of [$('#capture'),$('#assistant'),$('#defaults')])e.disabled=!!waiting
- $('#hint').textContent=waiting?t('Saving…','Bezig met opslaan…'):keys?t('Choose a function for each button. The puck remembers your choices.','Kies per knop een functie. De puck onthoudt je keuzes.'):active?t('Update the puck to 1.2 in Firmware first.','Werk de puck eerst bij naar 1.2 via Firmware.'):t('Preview the options. Connecting loads the saved choices.','Bekijk de opties. Bij verbinden worden de opgeslagen keuzes geladen.')
+ for(let e of [$('#capture'),$('#assistant'),$('#home'),$('#defaults')])e.disabled=!!waiting
+ $('#hint').textContent=waiting?t('Saving…','Bezig met opslaan…'):keys?t('Steam requires Stadia Battery running on Windows x64. Other mappings work independently.','Steam vereist dat Stadia Battery draait op Windows x64. De overige functies werken zelfstandig.'):active?t('Update the puck to 1.3 in Firmware first.','Werk de puck eerst bij naar 1.3 via Firmware.'):t('Preview the options. Connecting loads the saved choices.','Bekijk de opties. Bij verbinden worden de opgeslagen keuzes geladen.')
 }

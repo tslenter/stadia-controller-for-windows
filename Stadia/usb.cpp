@@ -276,7 +276,7 @@ static void usbIdentity()
 	USBDevice.setVersion(0x0200);
 	USBDevice.setDeviceVersion(0x0120);
 	USBDevice.setManufacturerDescriptor("OpenPuck");
-	USBDevice.setProductDescriptor("Stadia XInput 1.2");
+	USBDevice.setProductDescriptor("Stadia XInput 1.3");
 	tusb_desc_device_t *device =
 		(tusb_desc_device_t *)tud_descriptor_device_cb();
 	device->bDeviceClass = 0xef;
@@ -315,8 +315,8 @@ void keysUpdate(uint8_t bits){
 void keysOff(){
  taskENTER_CRITICAL();keys.clear();taskEXIT_CRITICAL();
 }
-void configureKeys(uint8_t a,uint8_t b){
- taskENTER_CRITICAL();keys.configure(a,b);taskEXIT_CRITICAL();
+void configureKeys(uint8_t a,uint8_t b,uint8_t c){
+ taskENTER_CRITICAL();keys.configure(a,b,c);taskEXIT_CRITICAL();
 }
 static void keyboardTick(){
  if(!tud_ready() || !keyboard.ready())return;
@@ -332,21 +332,22 @@ static void keyboardTick(){
  }
 }
 extern int trayBattery();
+extern uint8_t trayFlags();
 static Adafruit_USBD_HID meter;
 // Vendor page FF52, usage 1. Read-only 8-byte feature, no report ID.
 static const uint8_t meterDesc[]={0x06,0x52,0xff,0x09,1,0xa1,1,0x15,0,0x26,0xff,0,0x75,8,0x95,8,0x09,2,0xb1,2,0xc0};
 static uint16_t getMeter(uint8_t id,hid_report_type_t type,uint8_t* buf,uint16_t n){
  if(id!=0 || type!=HID_REPORT_TYPE_FEATURE || n<8)return 0;
  int v=trayBattery();
- memcpy(buf,"SXBT",4);buf[4]=1;buf[5]=(uint8_t)v;buf[6]=1;buf[7]=2;return 8;
+ memcpy(buf,"SXBT",4);buf[4]=2;buf[5]=(uint8_t)v;buf[6]=trayFlags();buf[7]=3;return 8;
 }
 void startUSB(){
  USBDevice.detach();delay(100);
  Serial.end();usbIdentity();g_xinput.begin();Serial.begin(115200);
- keyboard.setStringDescriptor("Stadia Keyboard 1.2");
+ keyboard.setStringDescriptor("Stadia Keyboard 1.3");
  keyboard.setReportDescriptor(keyboardDesc,sizeof keyboardDesc);
  keyboard.setPollInterval(2);keyboard.begin();
- meter.setStringDescriptor("Stadia Battery 1.2");
+ meter.setStringDescriptor("Stadia Battery 1.3");
  meter.setPollInterval(64);meter.setReportDescriptor(meterDesc,sizeof meterDesc);
  meter.setReportCallback(getMeter,nullptr);meter.begin();
  USBDevice.attach();

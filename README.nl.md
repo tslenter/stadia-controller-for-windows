@@ -8,17 +8,19 @@ Speel draadloos met je Stadia-controller en een eigen USB-puck. De puck stuurt X
 > **Je Stadia-controller moet de Bluetooth-firmware van Google al hebben.**
 > De oorspronkelijke wifi-modus is niet geschikt. De UF2 werkt alleen de puck bij. [Google · Bluetooth](https://support.google.com/stadia/answer/13067284?hl=nl)
 
-[![Windows-installer](docs/setup-nl.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.2/StadiaController-Windows-Setup-1.2.exe) [![UF2](docs/uf2-nl.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.2/Stadia-XInput-nRF52840-1.2.uf2)
+[![Windows-installer](docs/setup-nl.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.3/StadiaController-Windows-Setup-1.3.exe) [![UF2](docs/uf2-nl.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.3/Stadia-XInput-nRF52840-1.3.uf2)
 
-**1.2** · Windows 10 / 11 · Offline installer inclusief UF2 · [Handleiding](docs/Handleiding.md) · [SHA-256](downloads/SHA256SUMS)
+**1.3** · Windows 10 / 11 · Offline installer inclusief UF2 · [Handleiding](docs/Handleiding.md) · [SHA-256](downloads/SHA256SUMS)
 
 De installer is niet ondertekend. De wizard gebruikt Edge of Chrome. Je hebt geen Steam-client of Bluetooth-adapter in de pc nodig.
 
-## Batterijpercentage · 1.2
+## Batterijpercentage · 1.3
 
-Installeer de suite en flash de meegeleverde UF2 van versie 1.2 op de puck. Vink op Windows x64 tijdens de installatie “Batterij in taakbalk (x64, bij aanmelden)” aan. Je kunt Stadia Battery ook vanuit Start openen. Het getal bij de klok blijft zichtbaar als je de wizard sluit. Kijk eventueel bij de verborgen pictogrammen. Klik op het pictogram om automatisch starten te wijzigen of de app af te sluiten.
+Installeer de suite en flash de meegeleverde UF2 van versie 1.3 op de puck. Vink op Windows x64 tijdens de installatie “Batterij in taakbalk (x64, bij aanmelden)” aan. Je kunt Stadia Battery ook vanuit Start openen. Het getal bij de klok blijft zichtbaar als je de wizard sluit. Kijk eventueel bij de verborgen pictogrammen. Klik op het pictogram om automatisch starten te wijzigen of de app af te sluiten.
 
-De puck leest de batterij normaal elke 30 seconden uit. Rood betekent 20% of minder. Een streepje betekent dat er geen bevestigde meting is. De puck controleert de eerste meting en veranderingen van meer dan vijf procentpunten twee keer. Klopt het getal niet? Verbind de puck in de wizard en kies Batterijgegevens → Opnieuw meten. Vergelijk de laatste Bluetooth-meting met een eventuele recente melding. Herhaalde metingen van 10% blijven 10%.
+De puck leest de batterij normaal elke 30 seconden uit. Rood betekent 20% of minder. Een streepje betekent dat er geen bevestigde meting is. De puck controleert de eerste meting en veranderingen van meer dan vijf procentpunten twee keer. Klopt het getal niet? Verbind de puck in de wizard en kies Batterijgegevens → Opnieuw meten. Vergelijk de laatste Bluetooth-meting met een eventuele recente melding. Bij een verschil van meer dan vijf punten tussen de recente melding en meting verdwijnt het getal totdat ze overeenkomen of de melding verloopt. Herhaalde metingen van 10% blijven 10%.
+
+Verbind eerst draadloos en sluit daarna een USB-C-netlader aan. Kijk in de wizard of houd de muis op het taakbalkpictogram. De laadstatus vereist een uitleesbare Bluetooth-functie Battery Level Status. Bij een onbekende laadstatus kan de puck niet vaststellen of de controller oplaadt. Blijft er 10% staan? Vergelijk de twee waarden onder Batterijgegevens voor en na het opladen en opnieuw verbinden.
 
 Voorbeeld met gesimuleerde gegevens.
 
@@ -27,7 +29,7 @@ Voorbeeld met gesimuleerde gegevens.
 ## Aan de slag
 
 1. Installeer de suite. Sluit een aparte nRF52840 Pro Micro aan met een USB-datakabel.
-2. Volg de stap Firmware. Kopieer de UF2 één keer naar het bootloaderstation. Sla dit over als de puck al 1.2 heeft.
+2. Volg de stap Firmware. Kopieer de UF2 één keer naar het bootloaderstation. Sla dit over als de puck al 1.3 heeft.
 3. Houd **Stadia + Y** twee seconden vast totdat het lampje oranje pulseert. De puck koppelt automatisch. Beweeg een stick en controleer de teller.
 4. Test in de wizard of druk op **Win + R** en voer `joy.cpl` uit.
 
@@ -39,6 +41,8 @@ Voorbeeld met gesimuleerde gegevens.
 | Sticks, triggers, D-pad en actieknoppen | Xbox 360 XInput |
 
 ## Knoppen toewijzen
+
+Kies in stap 04 voor de middelste Stadia-knop Xbox Guide (standaard), Steam, Xbox Game Bar (Win + G), Windows, screenshot, een toetsenbordtoets of Uit. Alleen Xbox Guide stuurt het Guide-signaal. Voor Steam moet Steam geïnstalleerd zijn en moet Stadia Battery draaien op Windows x64. Start de taakbalkapp via Start of laat deze bij aanmelden starten. De controller regelt koppelen en aan- of uitzetten zelf.
 
 Kies in stap 04 Knoppen een functie voor het vierkant en de vier bolletjes. Beide kunnen een screenshot maken, de Windows-toets bedienen, een afzonderlijke USB-toets sturen of uitstaan. Kies Opslaan op puck. Standaard zet de keuzes terug in de wizard. Sla daarna opnieuw op. De software volgt de Windows-toetsenbordindeling. Fabrikantspecifieke Fn-toetsen vallen buiten de standaard en sommige speciale toetsen werken alleen met geschikte software.
 

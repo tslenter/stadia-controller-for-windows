@@ -1,4 +1,4 @@
-﻿STADIA CONTROLLER FOR WINDOWS   /   1.2
+﻿STADIA CONTROLLER FOR WINDOWS   /   1.3
 Offline setup for Windows 10 and 11 • Edge or Chrome
 
 01   CHECK YOUR HARDWARE
@@ -9,10 +9,10 @@ Use a separate nRF52840 Pro Micro with a 32.768 kHz crystal, Adafruit UF2 bootlo
 
 02   INSTALL ON THE PUCK
 
-If your puck already runs 1.2, skip flashing. Setup installs files only.
+If your puck already runs 1.3, skip flashing. Setup installs files only.
 For an existing Stadia puck, connect its USB serial port in step 1 and select Enter DFU mode in step 2. Unplug other pucks if uncertain.
 For a new compatible board, double-tap its reset button. On boards without a button, briefly bridge the pads marked RST and GND twice in quick succession if your board supports double reset. Avoid RAW, B+ and VCC.
-Copy Stadia-XInput-nRF52840-1.2.uf2 to the new drive containing INFO_UF2.TXT. Wait for the drive to disappear. Reconnect in the wizard after restart. Never copy this UF2 to the controller itself.
+Copy Stadia-XInput-nRF52840-1.3.uf2 to the new drive containing INFO_UF2.TXT. Wait for the drive to disappear. Reconnect in the wizard after restart. Never copy this UF2 to the controller itself.
 
 03   PAIR ONE CONTROLLER
 
@@ -21,11 +21,15 @@ To change controllers, switch off the old one, wait for disconnection and choose
 
 BATTERY LEVEL
 
-Install the 1.2 suite and flash the included 1.2 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Click the icon to change startup or exit.
+Install the 1.3 suite and flash the included 1.3 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Click the icon to change startup or exit.
 
-The puck normally reads the battery every 30 seconds. Red means 20% or less. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. Repeated readings of 10% remain 10%.
+The puck normally reads the battery every 30 seconds. Red means 20% or less. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. If the latest notification and reading differ by more than five points, the display waits for agreement or for the notification to expire. Repeated readings of 10% remain 10%.
+
+Connect wirelessly first, then attach a USB-C wall charger. Check the wizard or hover over the tray icon. Charging status requires a readable Bluetooth Battery Level Status characteristic. Unknown means the puck cannot verify charging. If stuck at 10%, compare the two values under Battery details before and after charging and reconnecting.
 
 04   BUTTON MAPPER
+
+Step 04 lets you change the centre Stadia button. Choose Xbox Guide (default), Steam, Xbox Game Bar (Win + G), Windows, Screenshot, a keyboard key or Disabled. Only Guide sends the Xbox Guide signal. Steam requires Steam installed and Stadia Battery running on Windows x64. Start the taskbar app from Start or enable it at sign-in. These choices affect Windows input only. The controller handles pairing and power itself.
 
 In step 04 Buttons, assign Capture and Assistant independently. Each supports Screenshot, the Windows key, a single USB keyboard key or Disabled. Choose Save to puck. Defaults restores the original selections in the wizard. Save again to keep them. Windows applies its keyboard layout. Vendor-specific Fn keys are outside the standard and some special keys need software support.
 

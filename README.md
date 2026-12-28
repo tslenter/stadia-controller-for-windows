@@ -8,17 +8,19 @@ Play Windows games wirelessly with a Stadia Controller and a dedicated USB puck.
 > **Your Stadia Controller must already have Google's Bluetooth firmware installed.**
 > The original Wi-Fi mode is incompatible. The UF2 updates only the puck. [Google · Bluetooth](https://support.google.com/stadia/answer/13067284?hl=en)
 
-[![Windows installer](docs/setup-en.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.2/StadiaController-Windows-Setup-1.2.exe) [![UF2](docs/uf2-en.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.2/Stadia-XInput-nRF52840-1.2.uf2)
+[![Windows installer](docs/setup-en.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.3/StadiaController-Windows-Setup-1.3.exe) [![UF2](docs/uf2-en.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.3/Stadia-XInput-nRF52840-1.3.uf2)
 
-**1.2** · Windows 10 / 11 · Offline setup includes the UF2 · [Manual](docs/Manual.md) · [SHA-256](downloads/SHA256SUMS)
+**1.3** · Windows 10 / 11 · Offline setup includes the UF2 · [Manual](docs/Manual.md) · [SHA-256](downloads/SHA256SUMS)
 
 The installer is unsigned. The wizard uses Edge or Chrome. No Steam client or Bluetooth adapter on the PC is required.
 
-## Battery level · 1.2
+## Battery level · 1.3
 
-Install the 1.2 suite and flash the included 1.2 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Click the icon to change startup or exit.
+Install the 1.3 suite and flash the included 1.3 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Click the icon to change startup or exit.
 
-The puck normally reads the battery every 30 seconds. Red means 20% or less. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. Repeated readings of 10% remain 10%.
+The puck normally reads the battery every 30 seconds. Red means 20% or less. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. If the latest notification and reading differ by more than five points, the display waits for agreement or for the notification to expire. Repeated readings of 10% remain 10%.
+
+Connect wirelessly first, then attach a USB-C wall charger. Check the wizard or hover over the tray icon. Charging status requires a readable Bluetooth Battery Level Status characteristic. Unknown means the puck cannot verify charging. If stuck at 10%, compare the two values under Battery details before and after charging and reconnecting.
 
 Preview with simulated data.
 
@@ -27,7 +29,7 @@ Preview with simulated data.
 ## Start playing
 
 1. Install the suite. Connect a dedicated nRF52840 Pro Micro with a USB data cable.
-2. Follow Firmware in the wizard. Copy the UF2 to the bootloader drive once. Skip this if the puck already runs 1.2.
+2. Follow Firmware in the wizard. Copy the UF2 to the bootloader drive once. Skip this if the puck already runs 1.3.
 3. Hold **Stadia + Y** for two seconds until the light pulses orange. The puck pairs automatically. Move a stick and check the report counter.
 4. Test in the wizard or press **Win + R** and run `joy.cpl`.
 
@@ -39,6 +41,8 @@ Preview with simulated data.
 | Sticks, triggers, D-pad and face buttons | Xbox 360 XInput |
 
 ## Button mapper
+
+Step 04 lets you change the centre Stadia button. Choose Xbox Guide (default), Steam, Xbox Game Bar (Win + G), Windows, Screenshot, a keyboard key or Disabled. Only Guide sends the Xbox Guide signal. Steam requires Steam installed and Stadia Battery running on Windows x64. Start the taskbar app from Start or enable it at sign-in. These choices affect Windows input only. The controller handles pairing and power itself.
 
 In step 04 Buttons, assign Capture and Assistant independently. Each supports Screenshot, the Windows key, a single USB keyboard key or Disabled. Choose Save to puck. Defaults restores the original selections in the wizard. Save again to keep them. Windows applies its keyboard layout. Vendor-specific Fn keys are outside the standard and some special keys need software support.
 

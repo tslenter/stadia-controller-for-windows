@@ -1,4 +1,4 @@
-﻿STADIA CONTROLLER FOR WINDOWS   /   1.2
+﻿STADIA CONTROLLER FOR WINDOWS   /   1.3
 Offline installatie voor Windows 10 en 11 • Edge of Chrome
 
 01   CONTROLEER DE HARDWARE
@@ -9,10 +9,10 @@ Gebruik een aparte nRF52840 Pro Micro met 32,768kHz-kristal, Adafruit UF2-bootlo
 
 02   INSTALLEER OP DE PUCK
 
-Heb je al versie 1.2 op de puck? Sla het flashen over. De installer plaatst alleen bestanden op je pc.
+Heb je al versie 1.3 op de puck? Sla het flashen over. De installer plaatst alleen bestanden op je pc.
 Verbind een bestaande Stadia-puck in stap 1 via de seriële USB-poort. Kies in stap 2 DFU-modus starten. Haal bij twijfel andere pucks uit je pc.
 Druk op een nieuw compatibel bord twee keer snel op reset. Heeft het bord geen knop en ondersteunt het een dubbele reset? Verbind dan de contacten met de opdruk RST en GND twee keer kort na elkaar. Raak RAW, B+ en VCC niet aan.
-Kopieer Stadia-XInput-nRF52840-1.2.uf2 naar het nieuwe station met INFO_UF2.TXT. Wacht tot het station verdwijnt. Verbind de puck na de herstart opnieuw met de wizard. Zet de UF2 nooit op de controller zelf.
+Kopieer Stadia-XInput-nRF52840-1.3.uf2 naar het nieuwe station met INFO_UF2.TXT. Wacht tot het station verdwijnt. Verbind de puck na de herstart opnieuw met de wizard. Zet de UF2 nooit op de controller zelf.
 
 03   KOPPEL ÉÉN CONTROLLER
 
@@ -21,11 +21,15 @@ Wisselen? Zet de vorige controller uit, wacht tot de verbinding is verbroken en 
 
 BATTERIJPERCENTAGE
 
-Installeer de suite en flash de meegeleverde UF2 van versie 1.2 op de puck. Vink op Windows x64 tijdens de installatie “Batterij in taakbalk (x64, bij aanmelden)” aan. Je kunt Stadia Battery ook vanuit Start openen. Het getal bij de klok blijft zichtbaar als je de wizard sluit. Kijk eventueel bij de verborgen pictogrammen. Klik op het pictogram om automatisch starten te wijzigen of de app af te sluiten.
+Installeer de suite en flash de meegeleverde UF2 van versie 1.3 op de puck. Vink op Windows x64 tijdens de installatie “Batterij in taakbalk (x64, bij aanmelden)” aan. Je kunt Stadia Battery ook vanuit Start openen. Het getal bij de klok blijft zichtbaar als je de wizard sluit. Kijk eventueel bij de verborgen pictogrammen. Klik op het pictogram om automatisch starten te wijzigen of de app af te sluiten.
 
-De puck leest de batterij normaal elke 30 seconden uit. Rood betekent 20% of minder. Een streepje betekent dat er geen bevestigde meting is. De puck controleert de eerste meting en veranderingen van meer dan vijf procentpunten twee keer. Klopt het getal niet? Verbind de puck in de wizard en kies Batterijgegevens → Opnieuw meten. Vergelijk de laatste Bluetooth-meting met een eventuele recente melding. Herhaalde metingen van 10% blijven 10%.
+De puck leest de batterij normaal elke 30 seconden uit. Rood betekent 20% of minder. Een streepje betekent dat er geen bevestigde meting is. De puck controleert de eerste meting en veranderingen van meer dan vijf procentpunten twee keer. Klopt het getal niet? Verbind de puck in de wizard en kies Batterijgegevens → Opnieuw meten. Vergelijk de laatste Bluetooth-meting met een eventuele recente melding. Bij een verschil van meer dan vijf punten tussen de recente melding en meting verdwijnt het getal totdat ze overeenkomen of de melding verloopt. Herhaalde metingen van 10% blijven 10%.
+
+Verbind eerst draadloos en sluit daarna een USB-C-netlader aan. Kijk in de wizard of houd de muis op het taakbalkpictogram. De laadstatus vereist een uitleesbare Bluetooth-functie Battery Level Status. Bij een onbekende laadstatus kan de puck niet vaststellen of de controller oplaadt. Blijft er 10% staan? Vergelijk de twee waarden onder Batterijgegevens voor en na het opladen en opnieuw verbinden.
 
 04   KNOPPEN TOEWIJZEN
+
+Kies in stap 04 voor de middelste Stadia-knop Xbox Guide (standaard), Steam, Xbox Game Bar (Win + G), Windows, screenshot, een toetsenbordtoets of Uit. Alleen Xbox Guide stuurt het Guide-signaal. Voor Steam moet Steam geïnstalleerd zijn en moet Stadia Battery draaien op Windows x64. Start de taakbalkapp via Start of laat deze bij aanmelden starten. De controller regelt koppelen en aan- of uitzetten zelf.
 
 Kies in stap 04 Knoppen een functie voor het vierkant en de vier bolletjes. Beide kunnen een screenshot maken, de Windows-toets bedienen, een afzonderlijke USB-toets sturen of uitstaan. Kies Opslaan op puck. Standaard zet de keuzes terug in de wizard. Sla daarna opnieuw op. De software volgt de Windows-toetsenbordindeling. Fabrikantspecifieke Fn-toetsen vallen buiten de standaard en sommige speciale toetsen werken alleen met geschikte software.
 

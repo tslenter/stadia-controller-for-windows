@@ -13,9 +13,30 @@
 static NOTIFYICONDATAW ni;
 static UINT taskbar;
 static BOOL nl,added;
-static int displayed=-99;
+static int displayed=-99,lastPower=-1,power=0;
+static HANDLE device=INVALID_HANDLE_VALUE;
+static BOOL fast;
+static const WCHAR* txt(const WCHAR*,const WCHAR*);
+static int query(void){
+ unsigned char data[9]={0};
+ if(!HidD_GetFeature(device,data,9))return -3;
+ int level=parseMeter(data,9);
+ if(level!=-3&&data[5]==2){
+  power=data[7]&3;fast=(data[7]&8)!=0;
+  if((data[7]&12)==12&&level!=-2){
+   if((INT_PTR)ShellExecuteW(NULL,L"open",L"steam://open/main",NULL,NULL,SW_SHOWNORMAL)<=32)
+    MessageBoxW(NULL,txt(L"Could not open Steam.",L"Steam openen mislukt."),NAME,MB_ICONWARNING);
+  }
+ }
+ return level;
+}
 static const WCHAR* txt(const WCHAR*en,const WCHAR*du){return nl?du:en;}
 static int readBattery(void){
+ power=0;fast=FALSE;
+ if(device!=INVALID_HANDLE_VALUE){
+  int value=query();if(value!=-3)return value;
+  CloseHandle(device);device=INVALID_HANDLE_VALUE;
+ }
  GUID g; HidD_GetHidGuid(&g);
  HDEVINFO devices=SetupDiGetClassDevsW(&g,NULL,NULL,DIGCF_PRESENT|DIGCF_DEVICEINTERFACE);
  if(devices==INVALID_HANDLE_VALUE)return -3;
@@ -40,13 +61,12 @@ static int readBattery(void){
   if(HidD_GetPreparsedData(h,&prep)){
    HIDP_CAPS caps;
    if(HidP_GetCaps(prep,&caps)==HIDP_STATUS_SUCCESS && caps.UsagePage==0xff52&&caps.Usage==1&&caps.FeatureReportByteLength==9){
-    unsigned char data[9]={0};
-    if(HidD_GetFeature(h,data,9))result=parseMeter(data,9);
+    device=h;result=query();if(result==-3)device=INVALID_HANDLE_VALUE;
    }
    HidD_FreePreparsedData(prep);
   }
+  if(device!=INVALID_HANDLE_VALUE)break;
   CloseHandle(h);
-  if(result>=0)break;
  }
  SetupDiDestroyDeviceInfoList(devices);
  return result;
@@ -68,11 +88,14 @@ static HICON number(int value){
 }
 static void refresh(void){
  int n=readBattery();
- if(n==displayed&&added)return;
+ SetTimer(ni.hWnd,1,fast?250:2000,NULL);
+ if(n==displayed&&added&&lastPower==power)return;
+ lastPower=power;
  if(ni.hIcon)DestroyIcon(ni.hIcon);
  ni.hIcon=number(n);
  if(n>=0)swprintf(ni.szTip,128,L"Stadia  \x2022  %d%%",n);
- else lstrcpynW(ni.szTip,n==-3?txt(L"Connect a Stadia 1.2 puck",L"Sluit een Stadia 1.2-puck aan"):n==-2?txt(L"Stadia controller offline",L"Stadia-controller offline"):txt(L"Waiting for a battery reading",L"Wachten op batterijmeting"),128);
+ else lstrcpynW(ni.szTip,n==-3?txt(L"Connect a Stadia 1.3 puck",L"Sluit een Stadia 1.3-puck aan"):n==-2?txt(L"Stadia controller offline",L"Stadia-controller offline"):txt(L"Waiting for a battery reading",L"Wachten op batterijmeting"),128);
+ if(n>=0)lstrcatW(ni.szTip,power==1?txt(L" - Charging",L" - Bezig met opladen"):power?txt(L" - Discharging",L" - Ontladen"):txt(L" - Charging status unknown",L" - Laadstatus onbekend"));
  added=Shell_NotifyIconW(added?NIM_MODIFY:NIM_ADD,&ni);displayed=n;
 }
 static BOOL startup(void){
@@ -104,7 +127,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
    DestroyMenu(menu);PostMessageW(w,WM_NULL,0,0);
    if(id==1)refresh();if(id==2)toggle(w);if(id==3)DestroyWindow(w);
   }return 0;
- case WM_DESTROY:Shell_NotifyIconW(NIM_DELETE,&ni);if(ni.hIcon)DestroyIcon(ni.hIcon);PostQuitMessage(0);return 0;
+ case WM_DESTROY:if(device!=INVALID_HANDLE_VALUE)CloseHandle(device);Shell_NotifyIconW(NIM_DELETE,&ni);if(ni.hIcon)DestroyIcon(ni.hIcon);PostQuitMessage(0);return 0;
  }
  return DefWindowProcW(w,m,wp,lp);
 }
@@ -118,7 +141,7 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE prev,LPWSTR cmd,int show){
  if(!w)return 1;
  taskbar=RegisterWindowMessageW(L"TaskbarCreated");
  ni.cbSize=sizeof(ni);ni.hWnd=w;ni.uID=1;ni.uCallbackMessage=TRAY;ni.uFlags=NIF_MESSAGE|NIF_TIP|NIF_ICON;
- refresh();SetTimer(w,1,5000,NULL);
+ refresh();
  MSG msg;while(GetMessageW(&msg,NULL,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
  CloseHandle(lock);return 0;
 }

@@ -20,3 +20,8 @@ struct Battery {
   return online && candidate<0 && now-last<75000u ? percent : -1;
  }
 };
+
+// GATT Battery Level Status: flags, then LE Power State bits 5..6.
+inline uint8_t parseCharge(const uint8_t *p,unsigned n){
+ return n>=3 && n<=7 ? ((p[1]>>5)&3) : 0;
+}
