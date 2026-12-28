@@ -1,4 +1,4 @@
-# Build 1.0
+# Build 1.1
 
 Use Bash with Python 3, Arduino CLI and the Adafruit nRF52 core 1.7.0 (including its compatible adafruit-nrfutil). Install NSIS 3 with Modern UI 2 for the Windows installer. Run the following in the project root.
 
@@ -8,8 +8,9 @@ Gebruik Bash met Python 3, Arduino CLI en Adafruit nRF52 core 1.7.0 met bijpasse
 set -e
 g++ -std=c++17 stadia-test.cpp -o stadia-bin-test && ./stadia-bin-test
 g++ -std=c++17 testkeys.cpp -o stadia-key-test && ./stadia-key-test
+g++ -std=c++17 battery-test.cpp -o battery-check && ./battery-check
 bash build.sh
-cp stadia-bin/Stadia.ino.uf2 downloads/Stadia-XInput-nRF52840-1.0.uf2
+cp stadia-bin/Stadia.ino.uf2 downloads/Stadia-XInput-nRF52840-1.1.uf2
 makensis Windows/Setup.nsi
 (cd downloads && sha256sum *.exe *.uf2 > SHA256SUMS)
 ```

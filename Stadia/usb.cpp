@@ -274,9 +274,9 @@ static void usbIdentity()
 {
 	USBDevice.setID(XinputPc::VID, XinputPc::PID);
 	USBDevice.setVersion(0x0200);
-	USBDevice.setDeviceVersion(0x0100);
+	USBDevice.setDeviceVersion(0x0110);
 	USBDevice.setManufacturerDescriptor("OpenPuck");
-	USBDevice.setProductDescriptor("Stadia XInput 1.0");
+	USBDevice.setProductDescriptor("Stadia XInput 1.1");
 	tusb_desc_device_t *device =
 		(tusb_desc_device_t *)tud_descriptor_device_cb();
 	device->bDeviceClass = 0xef;
@@ -334,7 +334,7 @@ static void keyboardTick(){
 void startUSB(){
  USBDevice.detach();delay(100);
  Serial.end();usbIdentity();g_xinput.begin();Serial.begin(115200);
- keyboard.setStringDescriptor("Stadia Keyboard 1.0");
+ keyboard.setStringDescriptor("Stadia Keyboard 1.1");
  keyboard.setReportDescriptor(keyboardDesc,sizeof keyboardDesc);
  keyboard.setPollInterval(2);keyboard.begin();
  USBDevice.attach();

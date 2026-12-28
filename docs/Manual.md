@@ -1,4 +1,4 @@
-# STADIA CONTROLLER FOR WINDOWS   /   1.0
+# STADIA CONTROLLER FOR WINDOWS   /   1.1
 Offline setup for Windows 10 and 11 • Edge or Chrome
 
 ## 01   CHECK YOUR HARDWARE
@@ -9,15 +9,19 @@ Use a separate nRF52840 Pro Micro with a 32.768 kHz crystal, Adafruit UF2 bootlo
 
 ## 02   INSTALL ON THE PUCK
 
-If your puck already runs 1.0, skip flashing. Setup installs files only.
+If your puck already runs 1.1, skip flashing. Setup installs files only.
 For an existing Stadia puck, connect its USB serial port in step 1 and select Enter DFU mode in step 2. Unplug other pucks if uncertain.
 For a new compatible board, double-tap its reset button. On boards without a button, briefly bridge the pads marked RST and GND twice in quick succession if your board supports double reset. Avoid RAW, B+ and VCC.
-Copy Stadia-XInput-nRF52840-1.0.uf2 to the new drive containing INFO_UF2.TXT. Wait for the drive to disappear. Reconnect in the wizard after restart. Never copy this UF2 to the controller itself.
+Copy Stadia-XInput-nRF52840-1.1.uf2 to the new drive containing INFO_UF2.TXT. Wait for the drive to disappear. Reconnect in the wizard after restart. Never copy this UF2 to the controller itself.
 
 ## 03   PAIR ONE CONTROLLER
 
 Disconnect the controller from other Bluetooth hosts. Hold Stadia + Y for 2 seconds until orange pulses. The puck scans automatically. Do not pair through Windows. A steady white light indicates a connection. Confirm the wizard shows a connected controller and the input count changes as you move a stick.
 To change controllers, switch off the old one, wait for disconnection and choose Find another controller. This clears the saved address. Pair the new one immediately.
+
+BATTERY LEVEL
+
+Connect the puck to the wizard. The Stadia Controller battery percentage appears under the illustration on every step. The puck checks every 30 seconds and also accepts battery notifications. A warning appears at 20% or less. A dash means no current reading. The indicator runs in the wizard. Windows sees a wired Xbox controller.
 
 ## 04   BUTTON MAPPER
 

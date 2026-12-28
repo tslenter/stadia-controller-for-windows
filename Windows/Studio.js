@@ -5,6 +5,13 @@ function controls(){
  let active=!!status&&Date.now()-last<3500
  $('#state').textContent=active?(status.ready?t('Controller connected','Controller verbonden'):t('Puck connected · waiting for controller','Puck verbonden · wacht op controller')):port?t('Checking USB…','USB controleren…'):t('Puck not connected to wizard','Puck niet verbonden met wizard')
  $('#stats').textContent=active?'v'+status.version+'   ·   '+status.frames+t(' input reports',' invoerrapporten'):''
+ const v=active&&status.ready?status.battery:null
+ const ok=Number.isInteger(v)&&v>=0&&v<=100
+ $('#batteryLabel').textContent=t('Battery','Batterij')
+ $('#percent').textContent=ok?v+'%':'—'
+ $('#charge div').style.width=(ok?v:0)+'%'
+ $('#power').classList.toggle('low',ok&&v<=20)
+ $('#note').textContent=!active?'':status.battery===null?t('Update the puck to 1.1 for battery level.','Werk de puck bij naar 1.1 voor het batterijniveau.'):!status.ready?'':!ok?t('No battery reading yet','Nog geen batterijmeting'):v<=20?t('Low battery · charge your controller','Batterij bijna leeg · laad je controller op'):''
  refreshMap()
  if($('#dfu'))$('#dfu').disabled=!active
  if($('#pair'))$('#pair').disabled=!active||status.link!==65535||!status.saved
@@ -19,7 +26,7 @@ function draw(){
  $('h1').textContent=t(['Set up your Stadia Controller','Install puck firmware','Pair with the puck','Map your buttons','Check your controls'],['Stel je Stadia-controller in','Installeer puckfirmware','Koppel met de puck','Stel je knoppen in','Controleer de bediening'])[page]
  $('section').innerHTML=[
  t('<h2>Before you connect</h2><p><strong>Your Stadia Controller must already have Google’s Bluetooth firmware.</strong> This wizard only updates the USB puck.</p><p>Plug in the nRF52840 puck. If it already runs Stadia firmware, choose its USB serial port. For a new board, go to Firmware.</p>','<h2>Voordat je begint</h2><p><strong>Je Stadia-controller moet de Bluetooth-firmware van Google al hebben.</strong> Deze wizard werkt alleen de USB-puck bij.</p><p>Sluit de nRF52840-puck aan. Draait er al Stadia-firmware op? Kies dan de seriële USB-poort. Ga bij een nieuw bord naar Firmware.</p>')+connectButton,
- t('<h2>nRF52840 Pro Micro · 1.0</h2><p>Already on 1.0? Skip this step. Updating replaces the current puck firmware. Check for an Adafruit UF2 bootloader and S140 6.1.1 at app offset 0x26000.</p><p>On a blank board, double-tap reset as shown in the manual. On a connected Stadia puck, use the button below.</p>','<h2>nRF52840 Pro Micro · 1.0</h2><p>Heb je al 1.0? Sla deze stap over. Een update vervangt de puckfirmware. Controleer de Adafruit UF2-bootloader en S140 6.1.1 met applicatiestart 0x26000.</p><p>Reset een nieuw bord twee keer volgens de handleiding. Gebruik bij een verbonden Stadia-puck de knop hieronder.</p>')+'<button id="dfu">'+t('Enter DFU mode','DFU-modus starten')+'</button><p>'+t('Save the UF2 and copy it to the puck drive containing INFO_UF2.TXT. After restart, reconnect in step 3.','Sla de UF2 op en kopieer hem naar het puckstation met INFO_UF2.TXT. Verbind na de herstart opnieuw in stap 3.')+'</p><a download class="primary" href="Stadia-XInput-nRF52840-1.0.uf2">'+t('Save UF2','UF2 opslaan')+'</a>',
+ t('<h2>nRF52840 Pro Micro · 1.1</h2><p>Already on 1.1? Skip this step. Updating replaces the current puck firmware. Check for an Adafruit UF2 bootloader and S140 6.1.1 at app offset 0x26000.</p><p>On a blank board, double-tap reset as shown in the manual. On a connected Stadia puck, use the button below.</p>','<h2>nRF52840 Pro Micro · 1.1</h2><p>Heb je al 1.1? Sla deze stap over. Een update vervangt de puckfirmware. Controleer de Adafruit UF2-bootloader en S140 6.1.1 met applicatiestart 0x26000.</p><p>Reset een nieuw bord twee keer volgens de handleiding. Gebruik bij een verbonden Stadia-puck de knop hieronder.</p>')+'<button id="dfu">'+t('Enter DFU mode','DFU-modus starten')+'</button><p>'+t('Save the UF2 and copy it to the puck drive containing INFO_UF2.TXT. After restart, reconnect in step 3.','Sla de UF2 op en kopieer hem naar het puckstation met INFO_UF2.TXT. Verbind na de herstart opnieuw in stap 3.')+'</p><a download class="primary" href="Stadia-XInput-nRF52840-1.1.uf2">'+t('Save UF2','UF2 opslaan')+'</a>',
  t('<h2>Hold Stadia + Y for 2 seconds</h2><p>When the light pulses orange, keep the controller near the puck. Pairing is automatic. Leave Windows Bluetooth settings closed.</p><p>Move a stick and check that the report count increases. To switch controllers, turn off the saved controller first.</p>','<h2>Houd Stadia + Y 2 seconden vast</h2><p>Laat de controller bij de puck zodra het lampje oranje pulseert. Koppelen gaat automatisch. Laat het Bluetooth-menu van Windows gesloten.</p><p>Beweeg een stick en controleer of de teller oploopt. Zet de opgeslagen controller eerst uit als je wilt wisselen.</p>')+connectButton+'<button id="pair">'+t('Find another controller','Andere controller zoeken')+'</button>',
  mapPanel(),
  t('<h2>Press A and move both sticks</h2><p>Select the Xbox input below. If multiple pucks are connected, check which one responds. You can also use Win + R → joy.cpl.</p>','<h2>Druk op A en beweeg beide sticks</h2><p>Kies de Xbox-invoer hieronder. Controleer bij meerdere pucks welke reageert. Je kunt ook Win + R → joy.cpl gebruiken.</p>')+'<select aria-label="Gamepad" id="pads"></select><div id="live"></div><button disabled id="rumble">'+t('Test vibration','Trilling testen')+'</button><p>'+t('Change Capture and Assistant in Buttons.<br>Close this wizard to play.','Wijzig de twee extra knoppen onder Knoppen.<br>Sluit de wizard om te spelen.')+'</p>'
@@ -58,8 +65,8 @@ async function read(r,id){
   let lines=(buf+decoder.decode(value,{stream:true})).split('\n');buf=lines.pop().slice(-300)
   for(const l of lines){
    if(l.startsWith('MAP ')){completeMap(l.trim()==='MAP OK '+waiting);continue}
-   const m=l.trim().match(/^Stadia v([0-9.]+) saved=([01]) connecting=[01] link=(\d+) ready=([01]) frames=(\d+) rumble=[01](?: keys=(\d+),(\d+))?$/)
-   if(m){status={version:m[1],saved:+m[2],link:+m[3],ready:+m[4],frames:+m[5],keys:m[6]&&keyboard[m[6]]&&keyboard[m[7]]?[m[6],m[7]]:null};last=Date.now();controls()}
+   const m=l.trim().match(/^Stadia v([0-9.]+) saved=([01]) connecting=[01] link=(\d+) ready=([01]) frames=(\d+) rumble=[01](?: keys=(\d+),(\d+))?(?: battery=(-?\d+))?$/)
+   if(m){status={battery:m[8]===undefined?null:Number(m[8]),version:m[1],saved:+m[2],link:+m[3],ready:+m[4],frames:+m[5],keys:m[6]&&keyboard[m[6]]&&keyboard[m[7]]?[m[6],m[7]]:null};last=Date.now();controls()}
   }
  }}catch{}finally{r.releaseLock();if(id===session)await closePort()}
 }

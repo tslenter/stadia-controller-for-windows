@@ -1,76 +1,84 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 cd /d "%~dp0" || exit /b 1
+set "PUBLISH_FILE=%~f0"
 set "GH_HOST=github.com"
-set "REPO=tslenter/stadia-controller-for-windows"
-set "WORK=%TEMP%\Stadia10-%RANDOM%-%RANDOM%"
-set "ASK=Publish the public repository and release v1.0?"
-set "ERR=Stopped. Check the last message. No forced updates."
-set "DONE=Release v1.0 already exists."
-echo 1. English
-echo 2. Nederlands
-choice /C 12 /D 1 /T 10 /M "Language / Taal"
-if errorlevel 2 (
- set "ASK=Openbare repository en release v1.0 publiceren?"
- set "ERR=Gestopt. Controleer de laatste melding. Geen geforceerde updates."
- set "DONE=Release v1.0 bestaat al."
-)
-where git || goto fail
-where gh || goto fail
-gh auth status --hostname github.com >nul 2>&1 || gh auth login -h github.com -p https -w || goto fail
-gh api user --jq .login | findstr /ix "tslenter" >nul || goto account
-set "ROOT=%CD%"
-powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; foreach($line in Get-Content 'Manifest.sha256'){if($line -notmatch '^([a-f0-9]{64})  ([a-z0-9_./-]+)$'){exit 1}; $src=$Matches[2];$sum=$Matches[1];if($src.Contains('..') -or $src.StartsWith('/') -or (Get-FileHash -LiteralPath $src).Hash -ne $sum){throw $src};$dst=Join-Path $env:WORK $src;[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dst))|Out-Null;Copy-Item -LiteralPath $src -Destination $dst}; Copy-Item Manifest.sha256 $env:WORK" || goto fail
-cd /d "%WORK%" || goto fail
-git init -b main || goto fail
-git config core.autocrlf false
-git config user.name tslenter
-git config user.email tslenter@users.noreply.github.com
-git config credential.helper ""
-git config --add credential.helper "!gh auth git-credential"
-git remote add origin "https://github.com/%REPO%.git" || goto fail
-git add -A || goto fail
-git --no-pager diff --cached --stat
-echo https://github.com/%REPO%
-choice /C YN /M "%ASK%"
-if errorlevel 2 goto end
-gh repo view "%REPO%" >nul 2>&1
-if errorlevel 1 (
- gh repo create "%REPO%" --public --description "Stadia Controller for Windows - offline XInput setup for nRF52840. Requires Google's Bluetooth firmware." || goto fail
-)
-git ls-remote --exit-code origin refs/heads/main >nul
-if errorlevel 3 goto fail
-if errorlevel 2 goto new
-if errorlevel 1 goto fail
-git fetch origin main || goto fail
-git reset --soft FETCH_HEAD || goto fail
-git diff --cached --quiet HEAD -- && goto release
-git rev-parse HEAD: | findstr /ix "b77df0bc72b32bddf666467e24dd6f3a83e0bc97" >nul || goto fail
-git diff --cached --diff-filter=D --name-only | findstr /v /i "^downloads/" >nul && goto fail
-git --no-pager diff --cached --stat
-choice /C YN /M "Update existing main to 1.0 / Bestaande main bijwerken naar 1.0?"
-if errorlevel 2 goto end
-goto new
-:new
-git commit -m "Stadia Controller for Windows 1.0" || goto fail
-git push -u origin main || goto fail
-:release
-gh release view v1.0 -R "%REPO%" >nul 2>&1
-if not errorlevel 1 (
- echo %DONE%
- goto ok
-)
-git ls-remote --exit-code origin refs/tags/v1.0 >nul
-if not errorlevel 2 goto fail
-gh release create v1.0 -R "%REPO%" --target main --title "Stadia Controller for Windows 1.0" --notes-file RELEASE.md downloads\StadiaController-Windows-Setup-1.0.exe downloads\Stadia-XInput-nRF52840-1.0.uf2 downloads\SHA256SUMS || goto fail
-:ok
-echo https://github.com/%REPO%/releases/tag/v1.0
-goto end
-:account
-echo gh auth switch -u tslenter
-:fail
-echo %ERR%
+set "GIT_TERMINAL_PROMPT=0"
+powershell.exe -NoProfile -Command "$src=[IO.File]::ReadAllText($env:PUBLISH_FILE); & ([scriptblock]::Create(($src -split '(?m)^# BEGIN-PS\r?$',2)[1]))"
+set "RC=%errorlevel%"
 pause
-exit /b 1
-:end
-pause
+exit /b %RC%
+# BEGIN-PS
+$ErrorActionPreference='Stop'
+$repo='tslenter/stadia-controller-for-windows'
+$url="https://github.com/$repo"
+$tag='v1.1'
+$base='5d53b04af86690ecf9006857225eaf33df46e39e'
+$root=(Get-Location).Path
+$work=Join-Path $env:TEMP ('Stadia11-'+[guid]::NewGuid().ToString('N'))
+$nl=(Read-Host '1. English / 2. Nederlands [1]') -eq '2'
+function Say($en,$du){if($nl){$du}else{$en}}
+function RunCmd([string]$program,[string[]]$argv){
+ & $program @argv
+ if($LASTEXITCODE -ne 0){throw "$program $($argv[0]) ($LASTEXITCODE)"}
+}
+function LoginName {
+ $result= & gh api user --hostname github.com --jq '.login'
+ if($LASTEXITCODE -ne 0 -or !$result){throw 'Check GitHub CLI / gh auth login -h github.com -w'}
+ return (($result -join '').Trim())
+}
+try{
+ $login=LoginName
+ Write-Host "GitHub.com / $login"
+ if($login -ine 'tslenter'){
+  if($env:GH_TOKEN -or $env:GITHUB_TOKEN){throw 'Check GH_TOKEN / GITHUB_TOKEN'}
+  if((Read-Host (Say 'Switch to tslenter? [y/N]' 'Omschakelen naar tslenter? [j/N]')) -notmatch '^[yj]$'){exit 1}
+  RunCmd gh @('auth','switch','-h','github.com','-u','tslenter')
+  if((LoginName) -ine 'tslenter'){throw 'GitHub account'}
+ }
+ $files=@('Manifest.sha256')
+ foreach($line in Get-Content -LiteralPath 'Manifest.sha256'){
+  if($line -notmatch '^([a-f0-9]{64})  ([a-z0-9_./-]+)$'){throw "Manifest / $line"}
+  $rel=$Matches[2];$sum=$Matches[1]
+  if($rel.Contains('..') -or $rel.StartsWith('/') -or $rel.StartsWith('.git/')){throw $rel}
+  if((Get-FileHash -LiteralPath $rel -Algorithm SHA256).Hash -ine $sum){throw "SHA256 / $rel"}
+  $files+=$rel
+ }
+ RunCmd git @('-c','core.autocrlf=false','clone','--branch','main','--single-branch',"$url.git",$work)
+ Set-Location -LiteralPath $work
+ RunCmd git @('config','core.autocrlf','false')
+ $head=(RunCmd git @('rev-parse','HEAD')).Trim()
+ $old=@('downloads/Stadia-XInput-nRF52840-1.0.uf2','downloads/StadiaController-Windows-Setup-1.0.exe')
+ foreach($f in $files){
+  $dest=Join-Path $work $f
+  $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
+  Copy-Item -LiteralPath (Join-Path $root $f) -Destination $dest -Force
+ }
+ foreach($f in $old){if(Test-Path -LiteralPath $f){Remove-Item -LiteralPath $f}}
+ RunCmd git @('add','-A')
+ & git diff --cached --quiet
+ $diff=$LASTEXITCODE
+ if($diff -gt 1){throw 'git diff'}
+ $tagRefs=@(RunCmd git @('ls-remote','--tags','origin',"refs/tags/$tag"))
+ if($tagRefs.Count){
+  Write-Host (Say 'The tag already exists. Nothing was overwritten.' 'Deze tag bestaat al. Er is niets overschreven.')
+  RunCmd gh @('release','view',$tag,'-R',$repo,'--json','url','--jq','.url')
+  exit 0
+ }
+ if($diff -and $head -ne $base){throw (Say 'Main changed since packaging. Review changes before publishing.' 'Main is sinds het inpakken gewijzigd. Controleer eerst de wijzigingen.')}
+ RunCmd git @('--no-pager','diff','--cached','--stat')
+ Write-Host "$url / $tag"
+ if((Read-Host (Say 'Publish main and release v1.1? [y/N]' 'Main en release v1.1 publiceren? [j/N]')) -notmatch '^[yj]$'){exit 0}
+ if($diff){
+  RunCmd git @('-c','user.name=tslenter','-c','user.email=tslenter@users.noreply.github.com','commit','-m','Stadia Controller for Windows 1.1 - battery indicator')
+  RunCmd git @('-c','credential.helper=','-c','credential.helper=!gh auth git-credential','push','origin','main')
+ }
+ $commit=(RunCmd git @('rev-parse','HEAD')).Trim()
+ RunCmd gh @('release','create',$tag,'-R',$repo,'--target',$commit,'--title','Stadia Controller for Windows 1.1','--notes-file','RELEASE.md','downloads/StadiaController-Windows-Setup-1.1.exe','downloads/Stadia-XInput-nRF52840-1.1.uf2','downloads/SHA256SUMS')
+ Write-Host "$url/releases/tag/$tag"
+ exit 0
+}catch{
+ Write-Host $_.Exception.Message -ForegroundColor Red
+ Write-Host (Say 'Stopped. No forced updates.' 'Gestopt. Geen geforceerde updates.')
+ exit 1
+}

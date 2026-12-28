@@ -4,6 +4,7 @@
 #include <Adafruit_LittleFS.h>
 #include <InternalFileSystem.h>
 #include "pad.h"
+#include "battery.h"
 #include "shortcuts.h"
 extern void configureKeys(uint8_t,uint8_t);
 static uint8_t captureKey=1,assistantKey=227;
@@ -41,6 +42,28 @@ static volatile bool known=false,ready=false,connecting=false;
 static volatile uint16_t linkId=BLE_CONN_HANDLE_INVALID;
 static volatile uint32_t started=0,frames=0;
 static bool asked=false;
+static BLEClientService bas(0x180f);
+static BLEClientCharacteristic level(0x2a19);
+static Battery battery;
+static uint32_t nextBattery=0;
+static void batteryChanged(BLEClientCharacteristic *c,uint8_t *p,uint16_t n){
+ if(ready && linkId!=BLE_CONN_HANDLE_INVALID && linkId==c->connHandle() && n==1)
+  battery.sample(p[0],n,millis());
+}
+static void pollBattery(uint16_t h){
+ if(!ready || h!=linkId || int32_t(millis()-nextBattery)<0)return;
+ nextBattery=millis()+30000u;
+ if(!bas.discovered() && !bas.discover(h))return;
+ if(!level.discovered()){
+  if(!level.discover())return;
+  if(level.properties()&CHR_PROPS_NOTIFY)level.enableNotify();
+ }
+ if(ready && h==linkId && (level.properties()&CHR_PROPS_READ)){
+  uint8_t value=255;
+  uint16_t n=level.read(&value,1);
+  if(ready && h==linkId)battery.sample(value,n,millis());
+ }
+}
 static uint32_t lastMotor=0;
 static const char* path="/stadia.addr";
 static void scan(ble_gap_evt_adv_report_t* ad){
@@ -58,7 +81,7 @@ static void onConnect(uint16_t h){
  started=millis();asked=false;linkId=h;connecting=false;
 }
 static void onLost(uint16_t h,uint8_t reason){
- ready=false;linkId=BLE_CONN_HANDLE_INVALID;connecting=false;
+ ready=false;battery.clear();linkId=BLE_CONN_HANDLE_INVALID;connecting=false;
  uint8_t neutral[20]={0,20};sendPad(neutral);keysOff();
  Bluefruit.Scanner.start(0);
 }
@@ -102,6 +125,7 @@ void setup(){
  Bluefruit.Security.setIOCaps(false,false,false);
  Adafruit_LittleFS_Namespace::File f(InternalFS);
  if(f.open(path,Adafruit_LittleFS_Namespace::FILE_O_READ)){known=f.read((uint8_t*)&saved,sizeof(saved))==sizeof(saved);f.close();}
+ bas.begin();level.begin(&bas);level.setNotifyCallback(batteryChanged);
  hid.begin();rep1.begin(&hid);rep2.begin(&hid);
  rep1.setNotifyCallback(input);rep2.setNotifyCallback(input);
  Bluefruit.Central.setConnInterval(6,12);
@@ -128,7 +152,7 @@ static void console(){
    if(!strcmp(cmd,"PAIR")&&linkId==BLE_CONN_HANDLE_INVALID){
     InternalFS.remove(path);known=false;
    }
-   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.0 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey);
+   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.1 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,battery.get(ready,millis()));
   }else if(len<15)cmd[len++]=k;
  }
 }
@@ -146,7 +170,7 @@ void loop(){
   auto c=Bluefruit.Connection(h);
   if(!c){delay(5);return;}
   if(c->secured()){
-   if(configurePad(h)&&h==linkId){ready=true;lastMotor=0;}
+   if(configurePad(h)&&h==linkId){battery.clear();nextBattery=millis()+500;ready=true;lastMotor=0;}
    else Bluefruit.disconnect(h);
   }else if(elapsed>16000)Bluefruit.disconnect(h);
   else if(!asked&&elapsed>(c->bonded()?2500u:250u)){asked=c->requestPairing();}
@@ -161,5 +185,6 @@ void loop(){
    if(motor->write_resp(m,4)==4)lastMotor=(m[1]||m[3])?millis():0;
   }
  }
+ pollBattery(h);
  delay(2);
 }

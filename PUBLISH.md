@@ -1,7 +1,5 @@
-# Publish on Windows / Publiceren op Windows
+# Release v1.1
 
-Extract the entire ZIP. Install Git for Windows and GitHub CLI. Run **Publish-GitHub.cmd** from the extracted folder as a normal user. Choose English or Dutch. Sign in as tslenter. Review the file list and confirm with Y to create the public repository and release. A copy is staged in a new temporary directory. If the release step fails after the initial push, run the same package again. An existing main branch with different files or an existing tag without a release requires manual review.
+Extract the entire ZIP. With Git for Windows and GitHub CLI installed, sign in as tslenter using `gh auth login` if needed. Run **Publish-GitHub.cmd**. Review the changes, then confirm with Y. The script validates the manifest, clones main into a temporary directory, updates the project, and publishes the installer, UF2 and SHA256SUMS. Existing releases stay intact. If main changed unexpectedly or v1.1 exists, review the repository. Rerun after a successful push if the release has no tag yet.
 
-Pak de hele ZIP uit. Installeer Git voor Windows en GitHub CLI. Start **Publish-GitHub.cmd** als normale gebruiker. Kies je taal en meld je aan als tslenter. Controleer de lijst en bevestig met Y voor de openbare repository en release. Het script maakt een tijdelijke kopie. Mislukt de release na de eerste push? Start hetzelfde pakket opnieuw. Bij afwijkende bestanden op main of een bestaande tag zonder release stopt het script voor handmatige controle.
-
-https://github.com/tslenter/stadia-controller-for-windows
+Pak de volledige ZIP uit. Installeer Git voor Windows en GitHub CLI. Meld je zo nodig met `gh auth login` aan als tslenter. Start **Publish-GitHub.cmd**. Controleer de wijzigingen en bevestig met J. Het script controleert de bestanden, kloont main naar een tijdelijke map en publiceert de update met installer, UF2 en SHA256SUMS. Eerdere releases blijven behouden. Controleer de repository als main intussen is gewijzigd of v1.1 al bestaat. Na een geslaagde push kun je het script opnieuw starten zolang de releasetag nog niet bestaat.
