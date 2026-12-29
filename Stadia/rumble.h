@@ -5,10 +5,14 @@
 struct MotorQueue {
  uint8_t bytes[4]={};
  uint32_t received=0,attempt=0;
+ bool delivered=false;
  bool pending=false,active=false;
  uint8_t failures=0;
  void reset(){*this=MotorQueue{};}
  void push(const uint8_t* data,uint32_t now){
+  // Repeated identical commands refresh the fail-safe timer, but retain
+  // a 100 ms keepalive for a running motor. Changes and stops take priority.
+  if(delivered&&!pending&&!memcmp(bytes,data,4)&&now-attempt<100u){received=now;return;}
   memcpy(bytes,data,4);received=now;pending=true;
  }
  bool due(uint32_t now){
@@ -20,7 +24,7 @@ struct MotorQueue {
  void start(uint32_t now){attempt=now;}
  void result(bool ok){
   if(!ok){if(failures<4)++failures;return;}
-  failures=0;
+  delivered=true;failures=0;
   active=bytes[1]||bytes[3];pending=false;
  }
 };

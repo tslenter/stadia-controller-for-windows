@@ -13,4 +13,8 @@ int main(){
  assert(!q.due(6700)&&q.due(6825));q.reset();assert(!q.due(7000));
  q.push(strong,0xfffffff0);q.start(0xfffffff0);q.result(false);
  assert(!q.due(5)&&q.due(10)&&q.bytes[1]);assert(q.due(150)&&!q.bytes[1]);
+
+ q.reset();q.push(strong,100);q.start(100);q.result(true);
+ q.push(strong,150);assert(!q.due(150));q.push(strong,200);assert(q.due(200));
+ q.start(200);q.result(true);q.push(stop,225);assert(q.due(225)&&!q.bytes[1]);
 }

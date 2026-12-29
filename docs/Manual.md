@@ -1,4 +1,4 @@
-# STADIA CONTROLLER FOR WINDOWS   /   1.6
+# STADIA CONTROLLER FOR WINDOWS   /   1.7
 Offline setup for Windows 10 and 11 • Edge or Chrome
 
 ## 01   CHECK YOUR HARDWARE
@@ -9,10 +9,10 @@ Use a separate nRF52840 Pro Micro with a 32.768 kHz crystal, Adafruit UF2 bootlo
 
 ## 02   INSTALL ON THE PUCK
 
-If your puck already runs 1.6, skip flashing. Setup installs files only.
+If your puck already runs 1.7, skip flashing. Setup installs files only.
 For an existing Stadia puck, connect its USB serial port in step 1 and select Enter DFU mode in step 2. Unplug other pucks if uncertain.
 For a new compatible board, double-tap its reset button. On boards without a button, briefly bridge the pads marked RST and GND twice in quick succession if your board supports double reset. Avoid RAW, B+ and VCC.
-Copy Stadia-XInput-nRF52840-1.6.uf2 to the new drive containing INFO_UF2.TXT. Wait for the drive to disappear. Reconnect in the wizard after restart. Never copy this UF2 to the controller itself.
+Copy Stadia-XInput-nRF52840-1.7.uf2 to the new drive containing INFO_UF2.TXT. Wait for the drive to disappear. Reconnect in the wizard after restart. Never copy this UF2 to the controller itself.
 
 ## 03   PAIR ONE CONTROLLER
 
@@ -21,13 +21,13 @@ To change controllers, switch off the old one, wait for disconnection and choose
 
 BATTERY LEVEL
 
-Install the 1.6 suite and flash the included 1.6 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Double-click the battery icon to open the wizard. Right-click and choose Open configuration for the same action. The menu also lets you change startup or exit.
+Install the 1.7 suite and flash the included 1.7 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Double-click the battery icon to open the wizard. Right-click and choose Open configuration for the same action. The menu also lets you change startup or exit.
 
 The puck normally reads the battery every 30 seconds. Green starts at 20%, orange covers 10–19%, red means below 10%. At 100% the app shows Full. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. If the latest notification and reading differ by more than five points, the display waits for agreement or for the notification to expire. Repeated readings of 10% remain 10%.
 
 USB power and charging are separate. The wizard and Stadia Battery tooltip show USB power connected, absent or unknown from the controller’s Bluetooth Battery Level Status, when supported. The puck cannot measure the controller’s USB voltage. A cable can supply power even with a full battery. If no charging state is reported, two rises can still trigger the estimate unless the controller explicitly reports no wired power.
 
-For connection drops, close the wizard, open Stadia Diagnostics from Start and save a CSV before unplugging the puck. Version 1.6 keeps direct input handling, recovery of USB transfers and rumble retries. The optional log records USB power as 0 unknown, 1 present or 2 absent.
+For connection drops, close the wizard, open Stadia Diagnostics from Start and save a CSV before unplugging the puck. Version 1.7 keeps direct input handling, recovery of USB transfers and rumble retries. The optional log records USB power as 0 unknown, 1 present or 2 absent.
 
 Connect wirelessly first, then attach a USB-C wall charger. Check the wizard or hover over the tray icon. A direct Bluetooth charging status takes priority. Otherwise, two increases within ten minutes without a drop show “Probably charging”. Equal readings are fine. This estimate clears on a decrease, disconnect, stale data or ten minutes without another rise. Unknown does not rule out charging. If stuck at 10%, compare the two values under Battery details before and after charging and reconnecting.
 
@@ -45,3 +45,12 @@ Press A in Test and select the responding gamepad. Verify both sticks, buttons a
 
 No serial port? Use a data cable, close other serial tools and try Edge or Chrome. A blank board has no Stadia port until flashed. For advanced diagnostics use 115200 baud and a newline after STATUS, PAIR (when disconnected) or DFU. Close the wizard before using a terminal.
 Uninstall via Windows Settings > Apps. Uninstalling leaves the puck firmware intact.
+
+
+## 06   CONNECTION HEALTH
+
+Connection Health uses the puck's RAM. Open step 06 after connecting in the wizard. Check RSSI in dBm (closer to zero is stronger), the negotiated BLE interval, timeout, transmitter setting, uptime, report gaps, disconnect reason and USB and rumble errors. A gap can also mean the controller was idle. USB Sleep disconnects are counted separately. The memory figures show heap headroom and the lowest remaining stack space for the main, USB and BLE worker tasks. The watchdog reacts to a stalled request or sustained USB errors, never to lack of movement alone.
+
+The puck requests +4 dBm and a 4-second supervision timeout with a 7.5–15 ms interval. A longer timeout can delay detection of a genuine disconnect. The USB Sleep feature disconnects Bluetooth after 10 seconds without an active USB host. Scanning restarts when USB returns. Wake the controller if needed.
+
+No automatic log files. The puck keeps the last 30 signal samples in RAM. The optional Stadia Diagnostics tool retains at most 600 rows in memory. Save a snapshot or a CSV only when needed. Power loss resets the puck's counters. In a snapshot, 127 means unavailable for RSSI or transmit power if shown. Interval units are 1.25 ms and timeout units are 10 ms.

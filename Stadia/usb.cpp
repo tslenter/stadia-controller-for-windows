@@ -226,7 +226,7 @@ class Adafruit_USBD_XInput : public Adafruit_USBD_Interface {
 static Adafruit_USBD_XInput g_xinput;
 static void xiTxDrain(void)
 {
-	if (!tud_mounted() || !g_xi.inUse)
+	if (!tud_ready() || !g_xi.inUse)
 		return;
 	uint32_t generation = g_xiGeneration;
 	uint8_t rhport = g_xi.rhport;
@@ -261,6 +261,7 @@ static void xiTxDrain(void)
 	}
 	__set_PRIMASK(pm);
 	if (!usbd_edpt_xfer(rhport, 0x81, g_xi.inBuf, 20)) {
+  ++usbErrors;
 		pm = __get_PRIMASK();
 		__disable_irq();
 		if (generation == g_xiGeneration) {
@@ -280,7 +281,7 @@ static void usbIdentity()
 	USBDevice.setVersion(0x0200);
 	USBDevice.setDeviceVersion(0x0120);
 	USBDevice.setManufacturerDescriptor("OpenPuck");
-	USBDevice.setProductDescriptor("Stadia XInput 1.6");
+	USBDevice.setProductDescriptor("Stadia XInput 1.7 USB Sleep");
 	tusb_desc_device_t *device =
 		(tusb_desc_device_t *)tud_descriptor_device_cb();
 	device->bDeviceClass = 0xef;
@@ -343,15 +344,15 @@ static const uint8_t meterDesc[]={0x06,0x52,0xff,0x09,1,0xa1,1,0x15,0,0x26,0xff,
 static uint16_t getMeter(uint8_t id,hid_report_type_t type,uint8_t* buf,uint16_t n){
  if(id!=0 || type!=HID_REPORT_TYPE_FEATURE || n<8)return 0;
  int v=trayBattery();
- memcpy(buf,"SXBT",4);buf[4]=2;buf[5]=(uint8_t)v;buf[6]=trayFlags();buf[7]=6;return 8;
+ memcpy(buf,"SXBT",4);buf[4]=2;buf[5]=(uint8_t)v;buf[6]=trayFlags();buf[7]=7;return 8;
 }
 void startUSB(){
  USBDevice.detach();delay(100);
  Serial.end();usbIdentity();g_xinput.begin();Serial.begin(115200);
- keyboard.setStringDescriptor("Stadia Keyboard 1.6");
+ keyboard.setStringDescriptor("Stadia Keyboard 1.7");
  keyboard.setReportDescriptor(keyboardDesc,sizeof keyboardDesc);
  keyboard.setPollInterval(2);keyboard.begin();
- meter.setStringDescriptor("Stadia Battery 1.6");
+ meter.setStringDescriptor("Stadia Battery 1.7");
  meter.setPollInterval(64);meter.setReportDescriptor(meterDesc,sizeof meterDesc);
  meter.setReportCallback(getMeter,nullptr);meter.begin();
  USBDevice.attach();
@@ -368,4 +369,8 @@ bool motorData(uint8_t *out){
  g_xi.rumblePending=false;
  taskEXIT_CRITICAL();return pending;
 }
-void usbTick(){xiTxDrain();keyboardTick();}
+static volatile bool recovering=false;
+void usbTick(){if(!recovering){xiTxDrain();keyboardTick();}}
+void recoverUsb(){
+ recovering=true;delay(4);USBDevice.detach();delay(180);USBDevice.attach();recovering=false;
+}

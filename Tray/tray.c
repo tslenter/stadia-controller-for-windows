@@ -102,7 +102,7 @@ static void refresh(void){
  if(ni.hIcon)DestroyIcon(ni.hIcon);
  ni.hIcon=number(n);
  if(n>=0)swprintf(ni.szTip,128,L"Stadia  \x2022  %d%%",n);
- else lstrcpynW(ni.szTip,n==-3?txt(L"Connect a Stadia 1.6 puck",L"Sluit een Stadia 1.6-puck aan"):n==-2?txt(L"Stadia controller offline",L"Stadia-controller offline"):txt(L"Waiting for a battery reading",L"Wachten op batterijmeting"),128);
+ else lstrcpynW(ni.szTip,n==-3?txt(L"Connect a Stadia 1.7 puck",L"Sluit een Stadia 1.7-puck aan"):n==-2?txt(L"Stadia controller offline",L"Stadia-controller offline"):txt(L"Waiting for a battery reading",L"Wachten op batterijmeting"),128);
  if(n>=0)lstrcatW(ni.szTip,n==100?txt(L" - Full",L" - Vol"):power==4?txt(L" - Probably charging",L" - Waarschijnlijk aan het opladen"):power==1?txt(L" - Charging",L" - Bezig met opladen"):power?txt(L" - Discharging",L" - Ontladen"):txt(L" - Charging status unknown",L" - Laadstatus onbekend"));
  if(n>=0||n==-1)lstrcatW(ni.szTip,usb==1?txt(L" - USB power connected",L" - USB-voeding aangesloten"):usb==2?txt(L" - No USB power",L" - Geen USB-voeding"):txt(L" - USB power unknown",L" - USB-voeding onbekend"));
  added=Shell_NotifyIconW(added?NIM_MODIFY:NIM_ADD,&ni);displayed=n;

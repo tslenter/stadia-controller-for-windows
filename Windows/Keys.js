@@ -55,5 +55,5 @@ function refreshMap(){
  let chosen=$('#capture').value+' '+$('#assistant').value+' '+$('#home').value
  $('#save').disabled=!keys||!!waiting||chosen===keys.join(' ')||!chosen.trim()
  for(let e of [$('#capture'),$('#assistant'),$('#home'),$('#defaults')])e.disabled=!!waiting
- $('#hint').textContent=waiting?t('Saving…','Bezig met opslaan…'):keys?t('Steam requires Stadia Battery running on Windows x64. Other mappings work independently.','Steam vereist dat Stadia Battery draait op Windows x64. De overige functies werken zelfstandig.'):active?t('Update the puck to 1.6 in Firmware first.','Werk de puck eerst bij naar 1.6 via Firmware.'):t('Preview the options. Connecting loads the saved choices.','Bekijk de opties. Bij verbinden worden de opgeslagen keuzes geladen.')
+ $('#hint').textContent=waiting?t('Saving…','Bezig met opslaan…'):keys?t('Steam requires Stadia Battery running on Windows x64. Other mappings work independently.','Steam vereist dat Stadia Battery draait op Windows x64. De overige functies werken zelfstandig.'):active?t('Update the puck to 1.7 in Firmware first.','Werk de puck eerst bij naar 1.7 via Firmware.'):t('Preview the options. Connecting loads the saved choices.','Bekijk de opties. Bij verbinden worden de opgeslagen keuzes geladen.')
 }

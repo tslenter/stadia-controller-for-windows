@@ -8,21 +8,31 @@ Speel draadloos met je Stadia-controller en een eigen USB-puck. De puck stuurt X
 > **Je Stadia-controller moet de Bluetooth-firmware van Google al hebben.**
 > De oorspronkelijke wifi-modus is niet geschikt. De UF2 werkt alleen de puck bij. [Google · Bluetooth](https://support.google.com/stadia/answer/13067284?hl=nl)
 
-[![Windows-installer](docs/setup-nl.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.6/StadiaController-Windows-Setup-1.6.exe) [![UF2](docs/uf2-nl.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.6/Stadia-XInput-nRF52840-1.6.uf2)
+[![Windows-installer](docs/setup-nl.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.7/StadiaController-Windows-Setup-1.7.exe) [![UF2](docs/uf2-nl.svg)](https://github.com/tslenter/stadia-controller-for-windows/releases/download/v1.7/Stadia-XInput-nRF52840-1.7.uf2)
 
-**1.6** · Windows 10 / 11 · Offline installer inclusief UF2 · [Handleiding](docs/Handleiding.md) · [SHA-256](downloads/SHA256SUMS)
+**1.7** · Windows 10 / 11 · Offline installer inclusief UF2 · [Handleiding](docs/Handleiding.md) · [SHA-256](downloads/SHA256SUMS)
 
 De installer is niet ondertekend. De wizard gebruikt Edge of Chrome. Je hebt geen Steam-client of Bluetooth-adapter in de pc nodig.
 
-## Batterijpercentage · 1.6
+## Verbindingsstatus
 
-Installeer de suite en flash de meegeleverde UF2 van versie 1.6 op de puck. Vink op Windows x64 tijdens de installatie “Batterij in taakbalk (x64, bij aanmelden)” aan. Je kunt Stadia Battery ook vanuit Start openen. Het getal bij de klok blijft zichtbaar als je de wizard sluit. Kijk eventueel bij de verborgen pictogrammen. Dubbelklik op het batterijpictogram om de wizard te openen. Je kunt ook rechtsklikken en Configuratie openen kiezen. Via dit menu wijzig je ook het automatisch starten of sluit je de app af.
+Open na het verbinden stap 06 Verbinding. Bekijk de signaalsterkte in dBm (dichter bij nul is sterker), het werkelijke BLE-interval, de time-out, het zendvermogen, de bedrijfstijd, invoerpauzes, de reden van de laatste verbreking en USB- en rumblefouten. Een pauze kan ook ontstaan als je niets beweegt. USB Sleep heeft een aparte teller. Het geheugenoverzicht toont de resterende heapruimte en de kleinste vrije stackruimte van de hoofdtaak, USB-taak en BLE-werktaak. De bewaking grijpt alleen in bij een vastgelopen aanvraag of aanhoudende USB-fouten.
+
+De puck vraagt +4 dBm en een time-out van 4 seconden aan met een interval van 7,5–15 ms. Een langere time-out kan de herkenning van een echte verbindingsbreuk vertragen. USB Sleep verbreekt Bluetooth na 10 seconden zonder actieve USB-host. Zodra USB terugkomt, zoekt de puck opnieuw naar de controller. Zet de controller zo nodig aan.
+
+De software schrijft geen automatische logbestanden. De puck bewaart de laatste 30 signaalmetingen in RAM. De losse tool Stadia Diagnostics bewaart maximaal 600 regels in het werkgeheugen. Alleen met de knop voor opslaan maak je een momentopname of CSV. De tellers verdwijnen als de puck stroom verliest. Het interval in de CSV staat in eenheden van 1,25 ms en de time-out in eenheden van 10 ms.
+
+![Verbindingsstatus met gesimuleerde meetgegevens](docs/health-nl.png)
+
+## Batterijpercentage · 1.7
+
+Installeer de suite en flash de meegeleverde UF2 van versie 1.7 op de puck. Vink op Windows x64 tijdens de installatie “Batterij in taakbalk (x64, bij aanmelden)” aan. Je kunt Stadia Battery ook vanuit Start openen. Het getal bij de klok blijft zichtbaar als je de wizard sluit. Kijk eventueel bij de verborgen pictogrammen. Dubbelklik op het batterijpictogram om de wizard te openen. Je kunt ook rechtsklikken en Configuratie openen kiezen. Via dit menu wijzig je ook het automatisch starten of sluit je de app af.
 
 De puck leest de batterij normaal elke 30 seconden uit. Vanaf 20% is het pictogram groen, bij 10–19% oranje en onder 10% rood. Bij 100% verschijnt Vol. Een streepje betekent dat er geen bevestigde meting is. De puck controleert de eerste meting en veranderingen van meer dan vijf procentpunten twee keer. Klopt het getal niet? Verbind de puck in de wizard en kies Batterijgegevens → Opnieuw meten. Vergelijk de laatste Bluetooth-meting met een eventuele recente melding. Bij een verschil van meer dan vijf punten tussen de recente melding en meting verdwijnt het getal totdat ze overeenkomen of de melding verloopt. Herhaalde metingen van 10% blijven 10%.
 
 De wizard en de tekst bij het taakbalkpictogram tonen USB-voeding en laadstatus apart. De puck leest via Bluetooth of de controller externe voeding meldt. De puck kan de spanning op de USB-poort van de controller niet zelf meten. Ook een volle accu kan aangesloten zijn. Ontbreekt de laadstatus, dan blijft de schatting op basis van twee stijgingen actief, behalve als de controller expliciet meldt dat er geen USB-voeding is.
 
-Sluit bij haperingen de wizard en open Stadia Diagnostics via Start. Sla het CSV-bestand op voordat je de puck loskoppelt. Versie 1.6 behoudt de directe invoerverwerking en herhaalt mislukte USB- en rumbleoverdrachten. In de kolom usb betekent 0 onbekend, 1 aangesloten en 2 afwezig.
+Sluit bij haperingen de wizard en open Stadia Diagnostics via Start. Sla het CSV-bestand op voordat je de puck loskoppelt. Versie 1.7 behoudt de directe invoerverwerking en herhaalt mislukte USB- en rumbleoverdrachten. In de kolom usb betekent 0 onbekend, 1 aangesloten en 2 afwezig.
 
 Verbind eerst draadloos en sluit daarna een USB-C-netlader aan. Kijk in de wizard of houd de muis op het taakbalkpictogram. Een directe Bluetooth-laadstatus krijgt voorrang. Ontbreekt die, dan verschijnt na twee stijgingen binnen tien minuten zonder tussentijdse daling “Waarschijnlijk aan het opladen”. Gelijke metingen mogen ertussen zitten. De schatting vervalt bij een daling, verbroken verbinding, verouderde meting of tien minuten zonder stijging. Een onbekende status sluit opladen niet uit. Blijft er 10% staan? Vergelijk de twee waarden onder Batterijgegevens voor en na het opladen en opnieuw verbinden.
 
@@ -33,7 +43,7 @@ Voorbeeld met gesimuleerde gegevens.
 ## Aan de slag
 
 1. Installeer de suite. Sluit een aparte nRF52840 Pro Micro aan met een USB-datakabel.
-2. Volg de stap Firmware. Kopieer de UF2 één keer naar het bootloaderstation. Sla dit over als de puck al 1.6 heeft.
+2. Volg de stap Firmware. Kopieer de UF2 één keer naar het bootloaderstation. Sla dit over als de puck al 1.7 heeft.
 3. Houd **Stadia + Y** twee seconden vast totdat het lampje oranje pulseert. De puck koppelt automatisch. Beweeg een stick en controleer de teller.
 4. Test in de wizard of druk op **Win + R** en voer `joy.cpl` uit.
 
@@ -58,7 +68,7 @@ Kies in stap 04 Knoppen een functie voor het vierkant en de vier bolletjes. Beid
 
 nRF52840 Pro Micro · 32.768 kHz · Adafruit UF2 · S140 6.1.2 · `0x26000`
 
-Eén controller per puck. Flashen vervangt de bestaande firmware. Controleer eerst of het bord geschikt is. De werking van rumble, de sneltoetsen en het opnieuw verbinden is bevestigd op de fysieke opstelling. De nieuwe batterijweergave is getest met gesimuleerde waarden.
+Eén controller per puck. Flashen vervangt de bestaande firmware. Controleer eerst of het bord geschikt is. Eerdere versies zijn op hardware getest. Versie 1.7 is gebouwd en met simulaties getest. Controleer rumble, opnieuw verbinden en USB Sleep op je eigen opstelling.
 
 [3D behuizing · MakerWorld](https://makerworld.com/nl/models/3561024-openpuck-dongle-case-slide-in-sled-magnets#profileId-4075187) · [Build](BUILD.md) · [AGPL-3.0](LICENSE)
 

@@ -1,4 +1,4 @@
-## Stadia Controller for Windows 1.6
+## Stadia Controller for Windows 1.7
 
 **Requires a Stadia Controller with Google's Bluetooth firmware already installed.**
 Choose the Windows installer for offline setup in English or Dutch. The UF2 is included. Only flash a compatible nRF52840 Pro Micro. The installer is unsigned.
@@ -18,30 +18,46 @@ Kies in stap 04 voor de middelste Stadia-knop Xbox Guide (standaard), Steam, Xbo
 
 Kies in stap 04 Knoppen een functie voor het vierkant en de vier bolletjes. Beide kunnen een screenshot maken, de Windows-toets bedienen, een afzonderlijke USB-toets sturen of uitstaan. Kies Opslaan op puck. Standaard zet de keuzes terug in de wizard. Sla daarna opnieuw op. De software volgt de Windows-toetsenbordindeling. Fabrikantspecifieke Fn-toetsen vallen buiten de standaard en sommige speciale toetsen werken alleen met geschikte software.
 
+## Connection Health
+
+Connection Health uses the puck's RAM. Open step 06 after connecting in the wizard. Check RSSI in dBm (closer to zero is stronger), the negotiated BLE interval, timeout, transmitter setting, uptime, report gaps, disconnect reason and USB and rumble errors. A gap can also mean the controller was idle. USB Sleep disconnects are counted separately. The memory figures show heap headroom and the lowest remaining stack space for the main, USB and BLE worker tasks. The watchdog reacts to a stalled request or sustained USB errors, never to lack of movement alone.
+
+The puck requests +4 dBm and a 4-second supervision timeout with a 7.5–15 ms interval. A longer timeout can delay detection of a genuine disconnect. The USB Sleep feature disconnects Bluetooth after 10 seconds without an active USB host. Scanning restarts when USB returns. Wake the controller if needed.
+
+No automatic log files. The puck keeps the last 30 signal samples in RAM. The optional Stadia Diagnostics tool retains at most 600 rows in memory. Save a snapshot or a CSV only when needed. Power loss resets the puck's counters. In a snapshot, 127 means unavailable for RSSI or transmit power if shown. Interval units are 1.25 ms and timeout units are 10 ms.
+
 ## Battery level
 
-Install the 1.6 suite and flash the included 1.6 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Double-click the battery icon to open the wizard. Right-click and choose Open configuration for the same action. The menu also lets you change startup or exit.
+Install the 1.7 suite and flash the included 1.7 UF2 to the puck. On Windows x64, select “Battery in taskbar (x64, start at sign-in)” during setup. You can also launch Stadia Battery from Start. The number near the clock stays visible when you close the wizard. Check hidden icons if needed. Double-click the battery icon to open the wizard. Right-click and choose Open configuration for the same action. The menu also lets you change startup or exit.
 
 The puck normally reads the battery every 30 seconds. Green starts at 20%, orange covers 10–19%, red means below 10%. At 100% the app shows Full. A dash means no confirmed reading. The puck checks the first reading and changes over five percentage points twice. For an unexpected value, connect in the wizard and select Battery details → Read again. Compare the last Bluetooth reading with any recent notification. If the latest notification and reading differ by more than five points, the display waits for agreement or for the notification to expire. Repeated readings of 10% remain 10%.
 
 USB power and charging are separate. The wizard and Stadia Battery tooltip show USB power connected, absent or unknown from the controller’s Bluetooth Battery Level Status, when supported. The puck cannot measure the controller’s USB voltage. A cable can supply power even with a full battery. If no charging state is reported, two rises can still trigger the estimate unless the controller explicitly reports no wired power.
 
-For connection drops, close the wizard, open Stadia Diagnostics from Start and save a CSV before unplugging the puck. Version 1.6 keeps direct input handling, recovery of USB transfers and rumble retries. The optional log records USB power as 0 unknown, 1 present or 2 absent.
+For connection drops, close the wizard, open Stadia Diagnostics from Start and save a CSV before unplugging the puck. Version 1.7 keeps direct input handling, recovery of USB transfers and rumble retries. The optional log records USB power as 0 unknown, 1 present or 2 absent.
 
 Connect wirelessly first, then attach a USB-C wall charger. Check the wizard or hover over the tray icon. A direct Bluetooth charging status takes priority. Otherwise, two increases within ten minutes without a drop show “Probably charging”. Equal readings are fine. This estimate clears on a decrease, disconnect, stale data or ten minutes without another rise. Unknown does not rule out charging. If stuck at 10%, compare the two values under Battery details before and after charging and reconnecting.
 
-Rumble, shortcuts and reconnection have been confirmed on physical hardware. The new battery display has been tested with simulated readings.
+Earlier versions were tested on hardware. Version 1.7 has been built and tested with simulated data. Verify rumble, reconnect and USB Sleep on your setup.
+
+## Verbindingsstatus
+
+Open na het verbinden stap 06 Verbinding. Bekijk de signaalsterkte in dBm (dichter bij nul is sterker), het werkelijke BLE-interval, de time-out, het zendvermogen, de bedrijfstijd, invoerpauzes, de reden van de laatste verbreking en USB- en rumblefouten. Een pauze kan ook ontstaan als je niets beweegt. USB Sleep heeft een aparte teller. Het geheugenoverzicht toont de resterende heapruimte en de kleinste vrije stackruimte van de hoofdtaak, USB-taak en BLE-werktaak. De bewaking grijpt alleen in bij een vastgelopen aanvraag of aanhoudende USB-fouten.
+
+De puck vraagt +4 dBm en een time-out van 4 seconden aan met een interval van 7,5–15 ms. Een langere time-out kan de herkenning van een echte verbindingsbreuk vertragen. USB Sleep verbreekt Bluetooth na 10 seconden zonder actieve USB-host. Zodra USB terugkomt, zoekt de puck opnieuw naar de controller. Zet de controller zo nodig aan.
+
+De software schrijft geen automatische logbestanden. De puck bewaart de laatste 30 signaalmetingen in RAM. De losse tool Stadia Diagnostics bewaart maximaal 600 regels in het werkgeheugen. Alleen met de knop voor opslaan maak je een momentopname of CSV. De tellers verdwijnen als de puck stroom verliest. Het interval in de CSV staat in eenheden van 1,25 ms en de time-out in eenheden van 10 ms.
 
 ## Batterijpercentage
 
-Installeer de suite en flash de meegeleverde UF2 van versie 1.6 op de puck. Vink op Windows x64 tijdens de installatie “Batterij in taakbalk (x64, bij aanmelden)” aan. Je kunt Stadia Battery ook vanuit Start openen. Het getal bij de klok blijft zichtbaar als je de wizard sluit. Kijk eventueel bij de verborgen pictogrammen. Dubbelklik op het batterijpictogram om de wizard te openen. Je kunt ook rechtsklikken en Configuratie openen kiezen. Via dit menu wijzig je ook het automatisch starten of sluit je de app af.
+Installeer de suite en flash de meegeleverde UF2 van versie 1.7 op de puck. Vink op Windows x64 tijdens de installatie “Batterij in taakbalk (x64, bij aanmelden)” aan. Je kunt Stadia Battery ook vanuit Start openen. Het getal bij de klok blijft zichtbaar als je de wizard sluit. Kijk eventueel bij de verborgen pictogrammen. Dubbelklik op het batterijpictogram om de wizard te openen. Je kunt ook rechtsklikken en Configuratie openen kiezen. Via dit menu wijzig je ook het automatisch starten of sluit je de app af.
 
 De puck leest de batterij normaal elke 30 seconden uit. Vanaf 20% is het pictogram groen, bij 10–19% oranje en onder 10% rood. Bij 100% verschijnt Vol. Een streepje betekent dat er geen bevestigde meting is. De puck controleert de eerste meting en veranderingen van meer dan vijf procentpunten twee keer. Klopt het getal niet? Verbind de puck in de wizard en kies Batterijgegevens → Opnieuw meten. Vergelijk de laatste Bluetooth-meting met een eventuele recente melding. Bij een verschil van meer dan vijf punten tussen de recente melding en meting verdwijnt het getal totdat ze overeenkomen of de melding verloopt. Herhaalde metingen van 10% blijven 10%.
 
 De wizard en de tekst bij het taakbalkpictogram tonen USB-voeding en laadstatus apart. De puck leest via Bluetooth of de controller externe voeding meldt. De puck kan de spanning op de USB-poort van de controller niet zelf meten. Ook een volle accu kan aangesloten zijn. Ontbreekt de laadstatus, dan blijft de schatting op basis van twee stijgingen actief, behalve als de controller expliciet meldt dat er geen USB-voeding is.
 
-Sluit bij haperingen de wizard en open Stadia Diagnostics via Start. Sla het CSV-bestand op voordat je de puck loskoppelt. Versie 1.6 behoudt de directe invoerverwerking en herhaalt mislukte USB- en rumbleoverdrachten. In de kolom usb betekent 0 onbekend, 1 aangesloten en 2 afwezig.
+Sluit bij haperingen de wizard en open Stadia Diagnostics via Start. Sla het CSV-bestand op voordat je de puck loskoppelt. Versie 1.7 behoudt de directe invoerverwerking en herhaalt mislukte USB- en rumbleoverdrachten. In de kolom usb betekent 0 onbekend, 1 aangesloten en 2 afwezig.
 
 Verbind eerst draadloos en sluit daarna een USB-C-netlader aan. Kijk in de wizard of houd de muis op het taakbalkpictogram. Een directe Bluetooth-laadstatus krijgt voorrang. Ontbreekt die, dan verschijnt na twee stijgingen binnen tien minuten zonder tussentijdse daling “Waarschijnlijk aan het opladen”. Gelijke metingen mogen ertussen zitten. De schatting vervalt bij een daling, verbroken verbinding, verouderde meting of tien minuten zonder stijging. Een onbekende status sluit opladen niet uit. Blijft er 10% staan? Vergelijk de twee waarden onder Batterijgegevens voor en na het opladen en opnieuw verbinden.
 
-De werking van rumble, de sneltoetsen en het opnieuw verbinden is bevestigd op de fysieke opstelling. De nieuwe batterijweergave is getest met gesimuleerde waarden.
+Eerdere versies zijn op hardware getest. Versie 1.7 is gebouwd en met simulaties getest. Controleer rumble, opnieuw verbinden en USB Sleep op je eigen opstelling.

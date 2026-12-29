@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Stadia • USB monitor</title>
 <style>
-*{box-sizing:border-box}body{margin:6vh auto;padding:0 20px;max-width:820px;background:#0e1020;color:#f5f6fa;font:16px/1.6 system-ui}header{color:#ffa376;letter-spacing:2px;font:bold 13px monospace}h1{font-size:clamp(25px,5vw,39px);margin:26px 0 10px}p,small{color:#bfc7d9}section{border:1px solid #373c50;background:#1a2030;border-radius:16px;padding:20px;margin:20px 0}button{background:#32394e;border:none;color:white;padding:13px 15px;border-radius:10px;font-weight:bold;cursor:pointer;margin:4px 5px 4px 0}button:disabled{opacity:.5;cursor:default}#start{background:#ffa376;color:#211617}#lang{float:right}strong{color:#80ead2}pre{white-space:pre-wrap;overflow:auto;max-height:200px;font-size:13px;color:#cad5eb}#stats{font:16px monospace;margin:14px 0}
+*{box-sizing:border-box}body{margin:6vh auto;padding:0 20px;max-width:820px;background:#0e1020;color:#f5f6fa;font:16px/1.7 system-ui}header{color:#ffa376;letter-spacing:2px;font:bold 13px monospace}h1{font-size:clamp(25px,5vw,39px);margin:26px 0 10px}p,small{color:#bfc7d9}section{border:1px solid #373c50;background:#1a2030;border-radius:16px;padding:20px;margin:20px 0}button{background:#32394e;border:none;color:white;padding:13px 15px;border-radius:10px;font-weight:bold;cursor:pointer;margin:4px 5px 4px 0}button:disabled{opacity:.5;cursor:default}#start{background:#ffa376;color:#211617}#lang{float:right}strong{color:#80ead2}pre{white-space:pre-wrap;overflow:auto;max-height:200px;font-size:13px;color:#cad5eb}#stats{font:16px monospace;margin:14px 0}
 </style>
-<button id="lang">NL</button><header>STADIA / PUCK 1.6</header><h1></h1><p id="intro"></p>
+<button id="lang">NL</button><header>STADIA / PUCK 1.7</header><h1></h1><p id="intro"></p>
 <button id="start"></button><button id="stop" disabled></button><button id="save" disabled></button>
 <section><strong id="state" role="status"></strong><div id="stats"></div><div id="counts"></div><pre></pre></section><small></small>
 <script>
@@ -17,7 +17,7 @@ function label(){
  button.textContent=t('Connect','Verbinden')
  stopBtn.textContent=t('Stop','Stoppen')
  save.textContent=t('Save log','Log opslaan')
- $('small').textContent=t('Offline • Only requests STATUS and STATS. No key presses, stick positions or device IDs are recorded. An unchanged counter can also mean no movement. Browser delays are logged separately.','Offline • Vraagt alleen STATUS en STATS op. Geen toetsaanslagen, stickposities of apparaat-ID’s in het log. Een stilstaande teller kan ook betekenen dat je niets bewoog. Vertraging van de browser wordt apart vastgelegd.')
+ $('small').textContent=t('RAM only • Up to 600 rows. Save manually. Only requests STATUS and STATS. No key presses, stick positions or device IDs are recorded. An unchanged counter can also mean no movement. Browser delays are logged separately.','Alleen RAM • Maximaal 600 regels. Handmatig opslaan. Vraagt alleen STATUS en STATS op. Geen toetsaanslagen, stickposities of apparaat-ID’s in het log. Een stilstaande teller kan ook betekenen dat je niets bewoog. Vertraging van de browser wordt apart vastgelegd.')
  $('#state').textContent=t(['Ready','Waiting for puck','Controller connected','Controller link down','No status reply','Stopped','USB error or port busy','Use Chrome or Edge on Windows','Connecting'],['Gereed','Wachten op puck','Controller verbonden','Controllerverbinding weg','Geen statusantwoord','Gestopt','USB-fout of poort bezet','Gebruik Chrome of Edge op Windows','Verbinden'])[code]
 }
 function state(i){code=i;label()}
@@ -25,7 +25,7 @@ $('#lang').onclick=()=>{nl=!nl;label()};label()
 function log(event,values=[]){
  const d=new Date(),time=d.toISOString()
  rows.push([time,session,event,document.hidden?1:0,...values].join(','))
- if(rows.length>50000)rows.splice(0,5000)
+ if(rows.length>600)rows.shift()
  if(event!=='STATUS'&&event!=='STATS'){
   events.unshift(d.toTimeString().slice(0,8)+'  '+event);events.length=Math.min(12,events.length)
   $('pre').textContent=events.join('\n')
