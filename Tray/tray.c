@@ -16,12 +16,26 @@ static UINT taskbar;
 static BOOL nl,added;
 static int displayed=-99,lastPower=-1,power=0,lastUsb=-1,usb=0;
 static HANDLE device=INVALID_HANDLE_VALUE;
-static BOOL fast;
+static BOOL fast,capable;
+static DWORD alerts;
+#define PREFS L"Software\\StadiaControllerWindows"
+static void checkAlert(int n){
+ static int warned=0;
+ if(n>17||n<=-2)warned=0;
+ else if(n>7&&warned==2)warned=1;
+ if(!alerts||n<0||n>15||power==1||power==4||usb==1)return;
+ int stage=n<=5?2:1;
+ if(stage<=warned)return;
+ NOTIFYICONDATAW popup=ni;popup.uFlags=NIF_INFO;popup.dwInfoFlags=NIIF_WARNING;
+ lstrcpyW(popup.szInfoTitle,L"Stadia Controller");
+ swprintf(popup.szInfo,256,nl?L"Batterij %d%% - sluit de oplader aan.":L"Battery %d%% - connect the charger.",n);
+ if(Shell_NotifyIconW(NIM_MODIFY,&popup))warned=stage;
+}
 static const WCHAR* txt(const WCHAR*,const WCHAR*);
 static int query(void){
  unsigned char data[9]={0};
  if(!HidD_GetFeature(device,data,9))return -3;
- int level=parseMeter(data,9);
+ int level=parseMeter(data,9);capable=level>=-1&&data[5]==2&&data[8]==8;
  if(level!=-3&&data[5]==2){
   power=meterPower(data[7]);usb=meterUsb(data[7]);fast=(data[7]&8)!=0;
   if((data[7]&12)==12&&level!=-2){
@@ -33,7 +47,7 @@ static int query(void){
 }
 static const WCHAR* txt(const WCHAR*en,const WCHAR*du){return nl?du:en;}
 static int readBattery(void){
- power=usb=0;fast=FALSE;
+ power=usb=0;fast=capable=FALSE;
  if(device!=INVALID_HANDLE_VALUE){
   int value=query();if(value!=-3)return value;
   CloseHandle(device);device=INVALID_HANDLE_VALUE;
@@ -54,7 +68,10 @@ static int readBattery(void){
   if(SetupDiGetDeviceInterfaceDetailW(devices,&iface,d,size,NULL,NULL)){
    CharLowerBuffW(d->DevicePath,lstrlenW(d->DevicePath));
    if(wcsstr(d->DevicePath,L"vid_045e&pid_0e60"))
-    h=CreateFileW(d->DevicePath,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,NULL,OPEN_EXISTING,0,NULL);
+    {
+     h=CreateFileW(d->DevicePath,GENERIC_READ|GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE,NULL,OPEN_EXISTING,0,NULL);
+     if(h==INVALID_HANDLE_VALUE)h=CreateFileW(d->DevicePath,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,NULL,OPEN_EXISTING,0,NULL);
+    }
   }
   free(d);
   if(h==INVALID_HANDLE_VALUE)continue;
@@ -102,10 +119,10 @@ static void refresh(void){
  if(ni.hIcon)DestroyIcon(ni.hIcon);
  ni.hIcon=number(n);
  if(n>=0)swprintf(ni.szTip,128,L"Stadia  \x2022  %d%%",n);
- else lstrcpynW(ni.szTip,n==-3?txt(L"Connect a Stadia 1.7 puck",L"Sluit een Stadia 1.7-puck aan"):n==-2?txt(L"Stadia controller offline",L"Stadia-controller offline"):txt(L"Waiting for a battery reading",L"Wachten op batterijmeting"),128);
+ else lstrcpynW(ni.szTip,n==-3?txt(L"Connect a Stadia 1.8 puck",L"Sluit een Stadia 1.8-puck aan"):n==-2?txt(L"Stadia controller offline",L"Stadia-controller offline"):txt(L"Waiting for a battery reading",L"Wachten op batterijmeting"),128);
  if(n>=0)lstrcatW(ni.szTip,n==100?txt(L" - Full",L" - Vol"):power==4?txt(L" - Probably charging",L" - Waarschijnlijk aan het opladen"):power==1?txt(L" - Charging",L" - Bezig met opladen"):power?txt(L" - Discharging",L" - Ontladen"):txt(L" - Charging status unknown",L" - Laadstatus onbekend"));
  if(n>=0||n==-1)lstrcatW(ni.szTip,usb==1?txt(L" - USB power connected",L" - USB-voeding aangesloten"):usb==2?txt(L" - No USB power",L" - Geen USB-voeding"):txt(L" - USB power unknown",L" - USB-voeding onbekend"));
- added=Shell_NotifyIconW(added?NIM_MODIFY:NIM_ADD,&ni);displayed=n;
+ added=Shell_NotifyIconW(added?NIM_MODIFY:NIM_ADD,&ni);displayed=n;checkAlert(n);
 }
 static BOOL startup(void){
  return RegGetValueW(HKEY_CURRENT_USER,RUN,NAME,RRF_RT_REG_SZ,NULL,NULL,NULL)==ERROR_SUCCESS;
@@ -122,11 +139,11 @@ static void toggle(HWND w){
  if(e!=ERROR_SUCCESS)MessageBoxW(w,txt(L"Could not change startup.",L"Automatisch starten wijzigen mislukt."),NAME,MB_ICONWARNING);
 }
 // Use the same per-user shortcut as the installer, including browser and language.
-static void openConfig(HWND w){
+static void openPage(HWND w,BOOL health){
  WCHAR link[MAX_PATH];
- const WCHAR suffix[]=L"\\Stadia Controller for Windows\\Stadia Controller for Windows.lnk";
+ const WCHAR* suffix=health?L"\\Stadia Controller for Windows\\Connection Health.lnk":L"\\Stadia Controller for Windows\\Stadia Controller for Windows.lnk";
  if(SUCCEEDED(SHGetFolderPathW(NULL,CSIDL_PROGRAMS,NULL,SHGFP_TYPE_CURRENT,link))
-    && lstrlenW(link)+ARRAYSIZE(suffix)<=ARRAYSIZE(link)){
+    && lstrlenW(link)+lstrlenW(suffix)+1<=ARRAYSIZE(link)){
   lstrcatW(link,suffix);
   if((INT_PTR)ShellExecuteW(w,L"open",link,NULL,NULL,SW_SHOWNORMAL)>32)return;
  }
@@ -145,7 +162,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
  case TRAY:
   if(lp==WM_LBUTTONDOWN){skipUp=FALSE;return 0;}
   if(lp==WM_LBUTTONDBLCLK){
-   KillTimer(w,2);skipUp=TRUE;openConfig(w);return 0;
+   KillTimer(w,2);skipUp=TRUE;openPage(w,FALSE);return 0;
   }
   if(lp==WM_LBUTTONUP){
    if(skipUp){skipUp=FALSE;return 0;}
@@ -159,12 +176,26 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
    AppendMenuW(menu,MF_SEPARATOR,0,NULL);
    AppendMenuW(menu,0,4,txt(L"Open configuration",L"Configuratie openen"));
    SetMenuDefaultItem(menu,4,FALSE);
+   AppendMenuW(menu,0,5,txt(L"Open Connection Health",L"Verbindingsstatus openen"));
+   AppendMenuW(menu,capable?0:MF_GRAYED,6,txt(L"Reconnect controller",L"Controller opnieuw verbinden"));
+   AppendMenuW(menu,capable?0:MF_GRAYED,7,txt(L"Test vibration",L"Trilling testen"));
+   AppendMenuW(menu,MF_SEPARATOR,0,NULL);
+   AppendMenuW(menu,alerts?MF_CHECKED:0,8,txt(L"Battery alerts (15% / 5%)",L"Batterijmeldingen (15% / 5%)"));
    AppendMenuW(menu,0,1,txt(L"Refresh",L"Vernieuwen"));
    AppendMenuW(menu,startup()?MF_CHECKED:0,2,txt(L"Start at sign-in",L"Starten bij aanmelden"));
    AppendMenuW(menu,0,3,txt(L"Exit",L"Afsluiten"));
    SetForegroundWindow(w);int id=TrackPopupMenu(menu,TPM_RIGHTBUTTON|TPM_RETURNCMD,pt.x,pt.y,0,w,NULL);
    DestroyMenu(menu);PostMessageW(w,WM_NULL,0,0);
-   if(id==4)openConfig(w);
+   if(id==4)openPage(w,FALSE);
+   if(id==5)openPage(w,TRUE);
+   if(id==8){
+    alerts=!alerts;RegSetKeyValueW(HKEY_CURRENT_USER,PREFS,L"Alerts",REG_DWORD,&alerts,sizeof alerts);
+    checkAlert(displayed);
+   }
+   if((id==6||id==7)&&capable){
+    unsigned char packet[9]={0,'S','X','C','M',1,(unsigned char)(id-5),0,0};
+    if(!HidD_SetFeature(device,packet,sizeof packet))MessageBoxW(w,txt(L"Command failed. Check firmware 1.8.",L"Opdracht mislukt. Controleer firmware 1.8."),NAME,MB_ICONWARNING);
+   }
    if(id==1)refresh();if(id==2)toggle(w);if(id==3)DestroyWindow(w);
   }return 0;
  case WM_DESTROY:if(device!=INVALID_HANDLE_VALUE)CloseHandle(device);Shell_NotifyIconW(NIM_DELETE,&ni);if(ni.hIcon)DestroyIcon(ni.hIcon);PostQuitMessage(0);return 0;
@@ -174,6 +205,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
 int WINAPI wWinMain(HINSTANCE h,HINSTANCE prev,LPWSTR cmd,int show){
  HANDLE lock=CreateMutexW(NULL,FALSE,L"Local\\StadiaBattery1");
  if(!lock||GetLastError()==ERROR_ALREADY_EXISTS)return 0;
+ DWORD bytes=sizeof alerts;RegGetValueW(HKEY_CURRENT_USER,PREFS,L"Alerts",RRF_RT_REG_DWORD,NULL,&alerts,&bytes);
  nl=wcsstr(cmd,L"nl")!=NULL;
  WNDCLASSW c={.hInstance=h,.lpszClassName=CLASS,.lpfnWndProc=proc};
  if(!RegisterClassW(&c))return 1;

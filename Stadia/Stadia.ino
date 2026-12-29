@@ -13,6 +13,17 @@ extern "C" unsigned char __HeapLimit[];
 extern void recoverUsb();
 static TaskHandle_t pumpTask=nullptr,workTask=nullptr;
 static SignalHistory history;
+extern uint8_t takeAction();
+extern void retryUsb(),releasePad();
+static Timing timing;
+static PowerTrend trend;
+static volatile bool manual=false,pendingReconnect=false;
+static volatile uint32_t disconnectedAt=0,manualCount=0;
+static uint32_t reconnectMs=0,motorFixed=0,softFixed=0,softAt=0,softSent=0,softErrors=0;
+static bool soft=false,adaptive=false,testing=false;
+static uint32_t testAt=0;
+static int strength=0;
+
 static UsbGuard usbGuard;
 static volatile uint32_t maxGap=0,planned=0,linkEpoch=0;
 static uint32_t recoveries=0,stalls=0,sampleTime=0;
@@ -177,6 +188,7 @@ static void pollBattery(uint16_t h){
 static const char* path="/stadia.addr";
 static void scan(ble_gap_evt_adv_report_t* ad){
  if(!radioAllowed||connecting||linkId!=BLE_CONN_HANDLE_INVALID)return;
+ if(busy){Bluefruit.Scanner.resume();return;}
  uint8_t name[32]={};
  auto &s=Bluefruit.Scanner;
  int n=s.parseReportByType(ad,BLE_GAP_AD_TYPE_COMPLETE_LOCAL_NAME,name,31);
@@ -191,10 +203,12 @@ static void onConnect(uint16_t h){
  started=millis();lastInput=0;asked=false;linkId=h;connecting=false;
 }
 static void onLost(uint16_t h,uint8_t reason){
- linkEpoch++;if(!radioAllowed)planned++;else{losses++;reasonCode=reason;lastLoss=millis();}
- ready=false;homeDown=steamPending=false;checkedPower=false;charging=wired=0;powerAt=0;battery.clear();batteryDirty=false;notified=-1;readable=false;linkId=BLE_CONN_HANDLE_INVALID;connecting=false;
- uint8_t neutral[20]={0,20};sendPad(neutral);keysOff();
- if(radioAllowed)Bluefruit.Scanner.start(0);
+ linkEpoch++;
+ if(!pendingReconnect){pendingReconnect=true;disconnectedAt=millis();}
+ if(!radioAllowed)planned++;else if(manual)manualCount++;else{losses++;reasonCode=reason;lastLoss=millis();}
+ manual=false;ready=false;homeDown=steamPending=false;checkedPower=false;charging=wired=0;powerAt=0;battery.clear();batteryDirty=false;notified=-1;readable=false;linkId=BLE_CONN_HANDLE_INVALID;connecting=false;
+ releasePad();
+ if(radioAllowed&&!busy)Bluefruit.Scanner.start(0);
 }
 static void input(BLEClientCharacteristic *c,uint8_t *p,uint16_t n){
  uint8_t x[20];
@@ -205,7 +219,7 @@ static void input(BLEClientCharacteristic *c,uint8_t *p,uint16_t n){
   homeDown=down;
   sendPad(x);frames++;
   uint32_t now=millis(),gap=now-lastInput;
-  if(lastInput&&gap>maxGap)maxGap=gap;
+  if(lastInput){timing.add(gap);if(gap>maxGap)maxGap=gap;}else timing.prev=0;
   lastInput=now;
   keysUpdate((p[n==11?2:1]&3)|(down?4:0));
  }
@@ -224,7 +238,9 @@ static bool configurePad(uint16_t h){
  auto conn=Bluefruit.Connection(h);
  if(!conn)return false;
  txDb=conn->setTxPower(4)?4:127;
- conn->monitorRssi();signalDb=127;history=SignalHistory{};sampleTime=millis();
+ conn->monitorRssi();signalDb=127;strength=0;sampleTime=millis();
+ if(pendingReconnect){history.add(127);reconnectMs=millis()-disconnectedAt;pendingReconnect=false;}
+ trend=PowerTrend{};testing=false;
  if(!known){
   saved=conn->getPeerAddr();known=true;
   Adafruit_LittleFS_Namespace::File f(InternalFS);
@@ -262,9 +278,14 @@ static void healthReport(){
  (unsigned long)(uxTaskGetStackHighWaterMark(NULL)*sizeof(StackType_t)),
  (unsigned long)(pumpTask?uxTaskGetStackHighWaterMark(pumpTask)*sizeof(StackType_t):0),
  (unsigned long)(workTask?uxTaskGetStackHighWaterMark(workTask)*sizeof(StackType_t):0),lastLoss);
- Serial.print("SIGNAL");
- for(unsigned i=0;i<history.count;i++)Serial.printf(" %d",history.at(i));
- Serial.println();
+ taskENTER_CRITICAL();Timing copy=timing;taskEXIT_CRITICAL();
+ Serial.printf("METRICS %u %u %lu %lu %lu %lu %lu %u %d %u %lu\r\n",copy.rate(),copy.jitter(),copy.unusual,reconnectMs,motorFixed,softFixed,manualCount,adaptive,ready?trend.minutes:-1,ready&&trend.longCharge,copy.count);
+ // One bounded, contiguous CDC write instead of 120 separate USB flushes.
+ static char line[6+120*5+3]="SIGNAL";
+ unsigned pos=6;
+ for(unsigned i=0;i<history.count;i++)pos+=snprintf(line+pos,sizeof(line)-pos," %d",history.at(i));
+ line[pos++]='\r';line[pos++]='\n';
+ Serial.write((const uint8_t*)line,pos);
 }
 void setup(){
  startUSB();
@@ -302,12 +323,21 @@ static void console(){
    }
    if(!strcmp(cmd,"REFRESH")&&ready)refreshRequested=true;
    if(!strcmp(cmd,"HEALTH"))healthReport();
+   if(!strcmp(cmd,"RESETSTATS")){
+    taskENTER_CRITICAL();
+    timing=Timing{};lastInput=frames=maxGap=losses=reasonCode=lastLoss=planned=manualCount=usbSent=usbErrors=motorErrors=0;
+    taskEXIT_CRITICAL();
+    history=SignalHistory{};usbGuard=UsbGuard{};soft=false;
+    softFixed=motorFixed=stalls=recoveries=reconnectMs=0;healthReport();
+   }
+   if(!strcmp(cmd,"TXAUTO 1"))adaptive=true;
+   if(!strcmp(cmd,"TXAUTO 0"))adaptive=false;
    if(!strcmp(cmd,"DFU"))enterUf2Dfu();
    if(!strcmp(cmd,"PAIR")&&linkId==BLE_CONN_HANDLE_INVALID){
     InternalFS.remove(path);known=false;
    }
    if(!strcmp(cmd,"STATS"))Serial.printf("uptime=%lu losses=%lu reason=%u lastLoss=%lu lastInput=%lu usbSent=%lu usbErrors=%lu motorErrors=%lu\r\n",millis(),losses,reasonCode,lastLoss,lastInput,usbSent,usbErrors,motorErrors);
-   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.7 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d raw=%d notify=%d home=%u charge=%u usb=%u\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,ready?trayBattery():-1,ready?int(battery.raw):-1,ready&&millis()-notifiedAt<75000u?int(notified):-1,homeKey,chargeState(),usbState());
+   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.8 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d raw=%d notify=%d home=%u charge=%u usb=%u\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,ready?trayBattery():-1,ready?int(battery.raw):-1,ready&&millis()-notifiedAt<75000u?int(notified):-1,homeKey,chargeState(),usbState());
   }else if(len<15)cmd[len++]=k;
  }
 }
@@ -321,7 +351,7 @@ static bool hostActive(){
   uint16_t h=linkId;
   if(first){
    uint8_t neutral[20]={0,20},off[4]={};
-   sendPad(neutral);keysOff();steamPending=false;
+   releasePad();steamPending=false;
    feedback.reset();
    if(!busy&&ready&&motor&&h!=BLE_CONN_HANDLE_INVALID)motor->write_resp(off,4);
   }
@@ -329,19 +359,28 @@ static bool hostActive(){
   return false;
  }
  if(!radioAllowed){
+  if(pendingReconnect)disconnectedAt=millis();
   radioAllowed=true;
-  if(linkId==BLE_CONN_HANDLE_INVALID&&!connecting)Bluefruit.Scanner.start(0);
+  if(linkId==BLE_CONN_HANDLE_INVALID&&!connecting&&!busy)Bluefruit.Scanner.start(0);
  }
  return true;
 }
 void loop(){
  if(!pumpTask)usbTick();
- if(!hostActive()){delay(100);return;}
+ // Do not recycle a connection handle while an ATT operation still owns it.
+ if(busy&&millis()-jobTime>10000u&&linkId==BLE_CONN_HANDLE_INVALID)NVIC_SystemReset();
+ if(!hostActive()){delay(20);return;}
  console();
  uint16_t h=linkId;
  uint32_t now=millis();
  uint32_t elapsed=now-started;
- if(usbGuard.update(now,tud_ready()&&ready,usbSent,usbErrors)){recoveries++;recoverUsb();return;}
+ if(soft){
+  if(!ready||!tud_ready())soft=false;
+  else if(usbSent!=softSent){softFixed++;soft=false;}
+  else if(now-softAt>=1500u&&usbErrors-softErrors>=4){soft=false;recoveries++;recoverUsb();return;}
+ }else if(usbGuard.update(now,tud_ready()&&ready,usbSent,usbErrors)){
+  soft=true;softAt=now;softSent=usbSent;softErrors=usbErrors;retryUsb();
+ }
  if(busy){
   if(!jobAlarm&&ready&&h==jobLink&&linkEpoch==jobEpoch&&now-jobTime>2500u){
    jobAlarm=true;stalls++;Bluefruit.disconnect(h);
@@ -352,16 +391,21 @@ void loop(){
  if(waiting){
   waiting=false;
   if(jobMotor&&jobEpoch==linkEpoch&&ready){
-   if(!jobOk)motorErrors++;
+   if(!jobOk)motorErrors++;else if(feedback.failures)motorFixed++;
    feedback.result(jobOk);
   }
+ }
+ uint8_t request=takeAction();
+ if(request==1&&ready&&h!=BLE_CONN_HANDLE_INVALID){
+  manual=true;if(!Bluefruit.disconnect(h))manual=false;
+  delay(5);return;
  }
  if(h==BLE_CONN_HANDLE_INVALID){
   if(connecting && elapsed>10000){
    sd_ble_gap_connect_cancel();connecting=false;Bluefruit.Scanner.stop();Bluefruit.Scanner.start(0);
   }
   static uint32_t scanCheck=0;
-  if(!connecting && millis()-scanCheck>=500u){
+  if(!connecting && millis()-scanCheck>=200u){
    scanCheck=millis();
    if(linkId==BLE_CONN_HANDLE_INVALID&&!Bluefruit.Scanner.isRunning())Bluefruit.Scanner.start(0);
   }
@@ -378,19 +422,35 @@ void loop(){
    }
    else Bluefruit.disconnect(h);
   }else if(elapsed>16000)Bluefruit.disconnect(h);
-  else if(!asked&&elapsed>(c->bonded()?2500u:250u)){asked=c->requestPairing();}
+  else if(!asked&&elapsed>(c->bonded()?1000u:250u)){asked=c->requestPairing();}
   delay(10);return;
  }
  if(now-sampleTime>=1000u){
   sampleTime=now;int8_t db=0;uint8_t channel=0;
   signalDb=sd_ble_gap_rssi_get(h,&db,&channel)==NRF_SUCCESS?db:127;
   history.add(signalDb);
+  trend.update(now,trayBattery(),chargeState(),usbState());
+  int target=adaptive?txDb:4;
+  if(adaptive){
+   if(signalDb==127)strength=0;
+   else if(signalDb < -74)strength=strength>0?-1:strength-1;
+   else if(signalDb > -55)strength=strength<0?1:strength+1;
+   else strength=0;
+   if(strength<=-3)target=4;
+   if(strength>=10)target=0;
+  }
+  auto link=Bluefruit.Connection(h);
+  if(link&&target!=txDb&&link->setTxPower(target))txDb=target;
+
  }
  if(refreshRequested){refreshRequested=false;nextBattery=now;powerPending=true;powerDue=now+250;}
  uint32_t due=powerPending?powerDue:nextBattery;
  if(motor){
   uint8_t m[4];
-  if(motorData(m))feedback.push(m,now);
+  if(motorData(m)){testing=false;feedback.push(m,now);}
+  else if(request==2&&!feedback.pending&&!feedback.active){
+   uint8_t pulse[4]={0,96,0,80};testing=true;testAt=now;feedback.push(pulse,now);
+  }else if(testing&&now-testAt>=320u){uint8_t stop[4]={};testing=false;feedback.push(stop,now);}
   if(feedback.due(now) && (int32_t(now-due)<1500 || (!feedback.bytes[1]&&!feedback.bytes[3]&&!feedback.failures))){
    feedback.start(now);memcpy(jobBytes,feedback.bytes,4);
    submit(h,true);delay(2);return;

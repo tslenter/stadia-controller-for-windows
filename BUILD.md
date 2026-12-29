@@ -1,4 +1,4 @@
-# Build 1.7
+# Build 1.8
 
 Use Bash with Python 3, Arduino CLI and the Adafruit nRF52 core 1.7.0 (including its compatible adafruit-nrfutil). Install x64 MinGW-w64 with GCC and windres. Install NSIS 3 with Modern UI 2 for the Windows installer. Run the following in the project root.
 
@@ -14,7 +14,7 @@ g++ -std=c++17 health-test.cpp -o health-check && ./health-check
 g++ -std=c++17 host-test.cpp -o host-check && ./host-check
 bash build-tray.sh
 bash build.sh
-cp stadia-bin/Stadia.ino.uf2 downloads/Stadia-XInput-nRF52840-1.7.uf2
+cp stadia-bin/Stadia.ino.uf2 downloads/Stadia-XInput-nRF52840-1.8.uf2
 makensis Windows/Setup.nsi
 (cd downloads && sha256sum *.exe *.uf2 > SHA256SUMS)
 ```

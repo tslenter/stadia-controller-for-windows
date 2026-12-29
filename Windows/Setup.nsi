@@ -6,16 +6,16 @@ RequestExecutionLevel user
 !include "StrFunc.nsh"
 ${StrRep}
 Name "Stadia Controller for Windows"
-OutFile "..\downloads\StadiaController-Windows-Setup-1.7.exe"
+OutFile "..\downloads\StadiaController-Windows-Setup-1.8.exe"
 InstallDir "$LOCALAPPDATA\Programs\Stadia Controller for Windows"
-BrandingText "Stadia Controller for Windows  /  XInput 1.7"
+BrandingText "Stadia Controller for Windows  /  XInput 1.8"
 SetCompressor /SOLID lzma
-VIProductVersion "1.7.0.0"
-VIAddVersionKey "ProductVersion" "1.7"
+VIProductVersion "1.8.0.0"
+VIAddVersionKey "ProductVersion" "1.8"
 VIAddVersionKey "ProductName" "Stadia Controller for Windows"
 VIAddVersionKey "FileDescription" "Stadia Controller for Windows Setup"
 VIAddVersionKey "LegalCopyright" "OpenPuck contributors • AGPL-3.0"
-VIAddVersionKey "FileVersion" "1.7"
+VIAddVersionKey "FileVersion" "1.8"
 !define MUI_ICON "Studio.ico"
 !define MUI_UNICON "Studio.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "Wizard.bmp"
@@ -83,6 +83,15 @@ Function .onInit
  MessageBox MB_ICONSTOP "$(BrowserRequired)"
  Abort
  found:
+ ReadRegStr $0 HKCU "${KEY}" "DisplayVersion"
+ ${If} $0 != ""
+  IfFileExists "$DESKTOP\Stadia Controller for Windows.lnk" +2 0
+  SectionSetFlags 1 0
+  ReadRegStr $0 HKCU "${RUN}" "StadiaBattery"
+  ${If} $0 != ""
+   SectionSetFlags 2 1
+  ${EndIf}
+ ${EndIf}
 FunctionEnd
 Function Launch
  ExecShell "open" "$SMPROGRAMS\Stadia Controller for Windows\Stadia Controller for Windows.lnk"
@@ -105,6 +114,7 @@ Section "$(CoreFiles)"
  File "Studio.js"
  File "Keys.js"
  File "Health.js"
+ Delete "$INSTDIR\Stadia-XInput-nRF52840-1.7.uf2"
  Delete "$INSTDIR\Stadia-XInput-nRF52840-1.6.uf2"
  File "Diagnostics.html"
  Delete "$INSTDIR\Stadia-XInput-nRF52840-1.4.uf2"
@@ -112,7 +122,7 @@ Section "$(CoreFiles)"
  File "Pad.svg"
  File "Manual.txt"
  File "Studio.ico"
- File "..\downloads\Stadia-XInput-nRF52840-1.7.uf2"
+ File "..\downloads\Stadia-XInput-nRF52840-1.8.uf2"
  File "Handleiding.txt"
  File /oname=LICENSE.txt "..\LICENSE"
  ${StrRep} $1 "$INSTDIR" "\" "/"
@@ -127,10 +137,11 @@ Section "$(CoreFiles)"
  CreateShortCut "$SMPROGRAMS\Stadia Controller for Windows\Stadia Diagnostics.lnk" "$Browser" '--app="file:///$1/Diagnostics.html#$Locale"' "$INSTDIR\Studio.ico"
  CreateShortCut "$SMPROGRAMS\Stadia Controller for Windows\Manual.lnk" "$INSTDIR\Manual.txt"
  WriteRegStr HKCU "${KEY}" "Language" "$LANGUAGE"
+ CreateShortCut "$SMPROGRAMS\Stadia Controller for Windows\Connection Health.lnk" "$Browser" '--app="file:///$1/Studio.html#health-$Locale"' "$INSTDIR\Studio.ico"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  WriteRegStr HKCU "${KEY}" "DisplayName" "Stadia Controller for Windows"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Studio.ico"
- WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.7"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "1.8"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  Delete "$DESKTOP\Stadia Controller for Windows.lnk"
 SectionEnd
@@ -144,6 +155,9 @@ Section /o "$(TrayOption)" Tray
  ${EndIf}
 SectionEnd
 Section "Uninstall"
+ Delete "$SMPROGRAMS\Stadia Controller for Windows\Connection Health.lnk"
+ DeleteRegValue HKCU "Software\StadiaControllerWindows" "Alerts"
+ DeleteRegKey /ifempty HKCU "Software\StadiaControllerWindows"
  !insertmacro StopMeter
  DeleteRegValue HKCU "${RUN}" "StadiaBattery"
  Delete "$SMPROGRAMS\Stadia Controller for Windows\Stadia Battery.lnk"
@@ -163,7 +177,7 @@ Section "Uninstall"
  Delete "$INSTDIR\Diagnostics.html"
  Delete "$INSTDIR\Pad.svg"
  Delete "$INSTDIR\Studio.ico"
- Delete "$INSTDIR\Stadia-XInput-nRF52840-1.7.uf2"
+ Delete "$INSTDIR\Stadia-XInput-nRF52840-1.8.uf2"
  Delete "$INSTDIR\Handleiding.txt"
  Delete "$INSTDIR\LICENSE.txt"
  Delete "$INSTDIR\Uninstall.exe"

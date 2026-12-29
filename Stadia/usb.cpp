@@ -279,9 +279,9 @@ static void usbIdentity()
 {
 	USBDevice.setID(XinputPc::VID, XinputPc::PID);
 	USBDevice.setVersion(0x0200);
-	USBDevice.setDeviceVersion(0x0120);
+	USBDevice.setDeviceVersion(0x0180);
 	USBDevice.setManufacturerDescriptor("OpenPuck");
-	USBDevice.setProductDescriptor("Stadia XInput 1.7 USB Sleep");
+	USBDevice.setProductDescriptor("Stadia XInput 1.8 USB Sleep");
 	tusb_desc_device_t *device =
 		(tusb_desc_device_t *)tud_descriptor_device_cb();
 	device->bDeviceClass = 0xef;
@@ -339,22 +339,41 @@ static void keyboardTick(){
 extern int trayBattery();
 extern uint8_t trayFlags();
 static Adafruit_USBD_HID meter;
-// Vendor page FF52, usage 1. Read-only 8-byte feature, no report ID.
+// Vendor page FF52, usage 1. Versioned 8-byte feature, no report ID.
 static const uint8_t meterDesc[]={0x06,0x52,0xff,0x09,1,0xa1,1,0x15,0,0x26,0xff,0,0x75,8,0x95,8,0x09,2,0xb1,2,0xc0};
 static uint16_t getMeter(uint8_t id,hid_report_type_t type,uint8_t* buf,uint16_t n){
  if(id!=0 || type!=HID_REPORT_TYPE_FEATURE || n<8)return 0;
  int v=trayBattery();
- memcpy(buf,"SXBT",4);buf[4]=2;buf[5]=(uint8_t)v;buf[6]=trayFlags();buf[7]=7;return 8;
+ memcpy(buf,"SXBT",4);buf[4]=2;buf[5]=(uint8_t)v;buf[6]=trayFlags();buf[7]=8;return 8;
+}
+static volatile uint8_t action=0;
+static void setMeter(uint8_t id,hid_report_type_t type,const uint8_t *p,uint16_t n){
+ if(!id&&type==HID_REPORT_TYPE_FEATURE&&n==8&&!memcmp(p,"SXCM",4)&&p[4]==1&&
+    (p[5]==1||p[5]==2)&&!p[6]&&!p[7])action=p[5];
+}
+uint8_t takeAction(){
+ taskENTER_CRITICAL();uint8_t a=action;action=0;taskEXIT_CRITICAL();return a;
+}
+void retryUsb(){
+ taskENTER_CRITICAL();
+ if(g_xi.inUse){g_xi.txPending=true;g_xi.outRearm=true;}
+ taskEXIT_CRITICAL();
+}
+void releasePad(){
+ taskENTER_CRITICAL();
+ xiNeutral(g_xi.latest);g_xi.neutralPending=true;g_xi.txPending=false;
+ g_xi.rumblePending=false;keys.clear();
+ taskEXIT_CRITICAL();
 }
 void startUSB(){
  USBDevice.detach();delay(100);
  Serial.end();usbIdentity();g_xinput.begin();Serial.begin(115200);
- keyboard.setStringDescriptor("Stadia Keyboard 1.7");
+ keyboard.setStringDescriptor("Stadia Keyboard 1.8");
  keyboard.setReportDescriptor(keyboardDesc,sizeof keyboardDesc);
  keyboard.setPollInterval(2);keyboard.begin();
- meter.setStringDescriptor("Stadia Battery 1.7");
+ meter.setStringDescriptor("Stadia Battery 1.8");
  meter.setPollInterval(64);meter.setReportDescriptor(meterDesc,sizeof meterDesc);
- meter.setReportCallback(getMeter,nullptr);meter.begin();
+ meter.setReportCallback(getMeter,setMeter);meter.begin();
  USBDevice.attach();
 }
 void sendPad(const uint8_t *report){
