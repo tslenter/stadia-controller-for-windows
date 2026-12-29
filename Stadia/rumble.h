@@ -19,6 +19,8 @@ struct MotorQueue {
   if(active && !pending && now-received>=2500u){memset(bytes,0,4);pending=true;}
   if(!pending)return false;
   if((bytes[1]||bytes[3])&&now-received>=150u)memset(bytes,0,4);
+  // Prioritize a clean stop after one requested BLE interval.
+  if(!failures&&active&&!bytes[1]&&!bytes[3])return now-attempt>=8u;
   return now-attempt>=(failures>=4?250u:25u);
  }
  void start(uint32_t now){attempt=now;}

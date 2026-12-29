@@ -35,7 +35,7 @@ static const WCHAR* txt(const WCHAR*,const WCHAR*);
 static int query(void){
  unsigned char data[9]={0};
  if(!HidD_GetFeature(device,data,9))return -3;
- int level=parseMeter(data,9);capable=level>=-1&&data[5]==2&&data[8]==8;
+ int level=parseMeter(data,9);capable=level>=-1&&data[5]==2&&(data[8]==9||data[8]==8);
  if(level!=-3&&data[5]==2){
   power=meterPower(data[7]);usb=meterUsb(data[7]);fast=(data[7]&8)!=0;
   if((data[7]&12)==12&&level!=-2){
@@ -119,7 +119,7 @@ static void refresh(void){
  if(ni.hIcon)DestroyIcon(ni.hIcon);
  ni.hIcon=number(n);
  if(n>=0)swprintf(ni.szTip,128,L"Stadia  \x2022  %d%%",n);
- else lstrcpynW(ni.szTip,n==-3?txt(L"Connect a Stadia 1.8 puck",L"Sluit een Stadia 1.8-puck aan"):n==-2?txt(L"Stadia controller offline",L"Stadia-controller offline"):txt(L"Waiting for a battery reading",L"Wachten op batterijmeting"),128);
+ else lstrcpynW(ni.szTip,n==-3?txt(L"Connect a Stadia 1.9 puck",L"Sluit een Stadia 1.9-puck aan"):n==-2?txt(L"Stadia controller offline",L"Stadia-controller offline"):txt(L"Waiting for a battery reading",L"Wachten op batterijmeting"),128);
  if(n>=0)lstrcatW(ni.szTip,n==100?txt(L" - Full",L" - Vol"):power==4?txt(L" - Probably charging",L" - Waarschijnlijk aan het opladen"):power==1?txt(L" - Charging",L" - Bezig met opladen"):power?txt(L" - Discharging",L" - Ontladen"):txt(L" - Charging status unknown",L" - Laadstatus onbekend"));
  if(n>=0||n==-1)lstrcatW(ni.szTip,usb==1?txt(L" - USB power connected",L" - USB-voeding aangesloten"):usb==2?txt(L" - No USB power",L" - Geen USB-voeding"):txt(L" - USB power unknown",L" - USB-voeding onbekend"));
  added=Shell_NotifyIconW(added?NIM_MODIFY:NIM_ADD,&ni);displayed=n;checkAlert(n);
@@ -194,7 +194,7 @@ static LRESULT CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
    }
    if((id==6||id==7)&&capable){
     unsigned char packet[9]={0,'S','X','C','M',1,(unsigned char)(id-5),0,0};
-    if(!HidD_SetFeature(device,packet,sizeof packet))MessageBoxW(w,txt(L"Command failed. Check firmware 1.8.",L"Opdracht mislukt. Controleer firmware 1.8."),NAME,MB_ICONWARNING);
+    if(!HidD_SetFeature(device,packet,sizeof packet))MessageBoxW(w,txt(L"Command failed. Check firmware 1.9.",L"Opdracht mislukt. Controleer firmware 1.9."),NAME,MB_ICONWARNING);
    }
    if(id==1)refresh();if(id==2)toggle(w);if(id==3)DestroyWindow(w);
   }return 0;

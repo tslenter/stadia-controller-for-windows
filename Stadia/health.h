@@ -18,7 +18,7 @@ struct UsbGuard {
  }
 };
 inline bool postponeBattery(uint32_t now,uint32_t due,uint32_t input,uint32_t motor){
- return int32_t(now-due)>=0 && now-due<1500u && (now-input<40u||now-motor<75u);
+ return int32_t(now-due)>=0 && now-due<3000u && (now-input<80u||now-motor<100u);
 }
 
 struct Timing {

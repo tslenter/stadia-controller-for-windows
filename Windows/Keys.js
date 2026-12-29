@@ -37,15 +37,15 @@ function initMap(){
  $('#defaults').after(exp,imp)
  exp.onclick=()=>{
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'Stadia-1.8',buttons:fields.map(el=>Number(el.value))})],{type:'application/json'}))
-  a.download='Stadia-Buttons-1.8.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'Stadia-1.9',buttons:fields.map(el=>Number(el.value))})],{type:'application/json'}))
+  a.download='Stadia-Buttons-1.9.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  }
  imp.onclick=()=>{if(!waiting){file.value='';file.click()}}
  file.onchange=async()=>{
   try{
    const f=file.files[0];if(!f||f.size>4096)throw Error()
    const cfg=JSON.parse(await f.text()),k=cfg.buttons
-   if(waiting||!fields[0].isConnected||cfg.format!=='Stadia-1.8'||!Array.isArray(k)||k.length!==3||
+   if(waiting||!fields[0].isConnected||!['Stadia-1.9','Stadia-1.8'].includes(cfg.format)||!Array.isArray(k)||k.length!==3||
      !k.every((v,i)=>Number.isInteger(v)&&Array.from(fields[i].options).some(o=>o.value===String(v))))throw Error()
    fields.forEach((el,i)=>el.value=k[i]);refreshMap()
    msg(t('Preview loaded. Save to apply changes.','Voorbeeld geladen. Sla op om wijzigingen toe te passen.'))
@@ -77,5 +77,5 @@ function refreshMap(){
  let chosen=$('#capture').value+' '+$('#assistant').value+' '+$('#home').value
  $('#save').disabled=!keys||!!waiting||chosen===keys.join(' ')||!chosen.trim()
  for(let e of [$('#capture'),$('#assistant'),$('#home'),$('#defaults')])e.disabled=!!waiting
- $('#hint').textContent=waiting?t('Saving…','Bezig met opslaan…'):keys?t('Steam requires Stadia Battery running on Windows x64. Other mappings work independently.','Steam vereist dat Stadia Battery draait op Windows x64. De overige functies werken zelfstandig.'):active?t('Update the puck to 1.8 in Firmware first.','Werk de puck eerst bij naar 1.8 via Firmware.'):t('Preview the options. Connecting loads the saved choices.','Bekijk de opties. Bij verbinden worden de opgeslagen keuzes geladen.')
+ $('#hint').textContent=waiting?t('Saving…','Bezig met opslaan…'):keys?t('Steam requires Stadia Battery running on Windows x64. Other mappings work independently.','Steam vereist dat Stadia Battery draait op Windows x64. De overige functies werken zelfstandig.'):active?t('Update the puck to 1.9 in Firmware first.','Werk de puck eerst bij naar 1.9 via Firmware.'):t('Preview the options. Connecting loads the saved choices.','Bekijk de opties. Bij verbinden worden de opgeslagen keuzes geladen.')
 }

@@ -16,5 +16,5 @@ int main(){
 
  q.reset();q.push(strong,100);q.start(100);q.result(true);
  q.push(strong,150);assert(!q.due(150));q.push(strong,200);assert(q.due(200));
- q.start(200);q.result(true);q.push(stop,225);assert(q.due(225)&&!q.bytes[1]);
+ q.start(200);q.result(true);q.push(stop,205);assert(!q.due(207));assert(q.due(208)&&!q.bytes[1]);
 }

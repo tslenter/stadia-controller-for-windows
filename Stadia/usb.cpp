@@ -8,6 +8,9 @@ struct XiState {
 	volatile bool inUse;
 	volatile int8_t bond;
 	volatile bool txPending;
+ // Keep the sample associated with this transfer until the class callback,
+ // even if TinyUSB has already cleared its internal endpoint busy bit.
+ volatile bool inFlight;
 	volatile bool neutralPending;
 	volatile bool outRearm;
 	uint8_t claimedInterfaces;
@@ -23,6 +26,20 @@ struct XiState {
 };
 
 volatile uint32_t usbSent=0,usbErrors=0;
+#include "latency.h"
+static Latency latency;
+extern void wakePump();
+// TIMER4 is reserved exclusively for timing. Separate capture channels
+// prevent task preemption from replacing a different task's timestamp.
+uint32_t stampUs(unsigned ch){
+ NRF_TIMER4->TASKS_CAPTURE[ch]=1;
+ return NRF_TIMER4->CC[ch];
+}
+void clearLatency(){taskENTER_CRITICAL();latency=Latency{};taskEXIT_CRITICAL();}
+void reportLatency(){
+ taskENTER_CRITICAL();Latency l=latency;taskEXIT_CRITICAL();
+ Serial.printf("LATENCY %lu %lu %lu %lu %lu %lu\r\n",l.samples,l.mean(l.sumQueue),l.peakQueue,l.mean(l.sumUsb),l.peakUsb,l.coalesced);
+}
 static XiState g_xi;
 static volatile uint32_t g_xiGeneration;
 // Reset callbacks must stop the old RF destination later, never a replacement.
@@ -40,7 +57,7 @@ static void xiClear(void)
 	__disable_irq();
 	if (g_xi.inUse && g_xi.bond >= 0)
 		g_stopBonds |= 1u << g_xi.bond;
-	g_xiGeneration++;
+	g_xiGeneration++;latency.cancel();
 	memset(&g_xi, 0, sizeof g_xi);
 	g_xi.bond = g_xi.rumbleBond = -1;
 	xiNeutral(g_xi.latest);
@@ -150,11 +167,16 @@ static bool xi_xfer(uint8_t rhport, uint8_t ep, xfer_result_t result,
 	if (!g_xi.inUse || rhport != g_xi.rhport)
 		return false;
 	if (ep == 0x81) {
+  uint32_t end=stampUs(2);
+  taskENTER_CRITICAL();
+  latency.finish(result==XFER_RESULT_SUCCESS,end);g_xi.inFlight=false;
 		if (result != XFER_RESULT_SUCCESS) {
    // Retry the latest snapshot, not an old DMA buffer or a spurious release.
    ++usbErrors;
    g_xi.txPending = true;
   } else ++usbSent;
+  taskEXIT_CRITICAL();
+  if(g_xi.txPending||g_xi.neutralPending)wakePump();
 		return true;
 	}
 	if (ep != 0x02)
@@ -241,7 +263,7 @@ static void xiTxDrain(void)
 		}
 	}
 	if (generation != g_xiGeneration || !g_xi.inUse ||
-	    (!g_xi.txPending && !g_xi.neutralPending) ||
+	    g_xi.inFlight || (!g_xi.txPending && !g_xi.neutralPending) ||
 	    usbd_edpt_busy(rhport, 0x81) || !usbd_edpt_claim(rhport, 0x81))
 		return;
 	uint32_t pm = __get_PRIMASK();
@@ -258,14 +280,16 @@ static void xiTxDrain(void)
 	} else {
 		memcpy(g_xi.inBuf, g_xi.latest, sizeof g_xi.latest);
 		g_xi.txPending = false;
-	}
-	__set_PRIMASK(pm);
+ }
+ g_xi.inFlight=true;latency.submit(neutral,stampUs(1));
+ __set_PRIMASK(pm);
 	if (!usbd_edpt_xfer(rhport, 0x81, g_xi.inBuf, 20)) {
   ++usbErrors;
 		pm = __get_PRIMASK();
 		__disable_irq();
 		if (generation == g_xiGeneration) {
-			if (neutral)
+			g_xi.inFlight=false;latency.finish(false,0);
+   if (neutral)
 				g_xi.neutralPending = true;
 			else
 				g_xi.txPending = true;
@@ -279,9 +303,9 @@ static void usbIdentity()
 {
 	USBDevice.setID(XinputPc::VID, XinputPc::PID);
 	USBDevice.setVersion(0x0200);
-	USBDevice.setDeviceVersion(0x0180);
+	USBDevice.setDeviceVersion(0x0190);
 	USBDevice.setManufacturerDescriptor("OpenPuck");
-	USBDevice.setProductDescriptor("Stadia XInput 1.8 USB Sleep");
+	USBDevice.setProductDescriptor("Stadia XInput 1.9 USB Sleep");
 	tusb_desc_device_t *device =
 		(tusb_desc_device_t *)tud_descriptor_device_cb();
 	device->bDeviceClass = 0xef;
@@ -344,7 +368,7 @@ static const uint8_t meterDesc[]={0x06,0x52,0xff,0x09,1,0xa1,1,0x15,0,0x26,0xff,
 static uint16_t getMeter(uint8_t id,hid_report_type_t type,uint8_t* buf,uint16_t n){
  if(id!=0 || type!=HID_REPORT_TYPE_FEATURE || n<8)return 0;
  int v=trayBattery();
- memcpy(buf,"SXBT",4);buf[4]=2;buf[5]=(uint8_t)v;buf[6]=trayFlags();buf[7]=8;return 8;
+ memcpy(buf,"SXBT",4);buf[4]=2;buf[5]=(uint8_t)v;buf[6]=trayFlags();buf[7]=9;return 8;
 }
 static volatile uint8_t action=0;
 static void setMeter(uint8_t id,hid_report_type_t type,const uint8_t *p,uint16_t n){
@@ -361,24 +385,29 @@ void retryUsb(){
 }
 void releasePad(){
  taskENTER_CRITICAL();
- xiNeutral(g_xi.latest);g_xi.neutralPending=true;g_xi.txPending=false;
+ latency.cancel();xiNeutral(g_xi.latest);g_xi.neutralPending=true;g_xi.txPending=false;
  g_xi.rumblePending=false;keys.clear();
- taskEXIT_CRITICAL();
+ taskEXIT_CRITICAL();wakePump();
 }
 void startUSB(){
+ NRF_TIMER4->TASKS_STOP=1;
+ NRF_TIMER4->MODE=TIMER_MODE_MODE_Timer;
+ NRF_TIMER4->BITMODE=TIMER_BITMODE_BITMODE_32Bit;
+ NRF_TIMER4->PRESCALER=4;
+ NRF_TIMER4->TASKS_CLEAR=1;NRF_TIMER4->TASKS_START=1;
  USBDevice.detach();delay(100);
  Serial.end();usbIdentity();g_xinput.begin();Serial.begin(115200);
- keyboard.setStringDescriptor("Stadia Keyboard 1.8");
+ keyboard.setStringDescriptor("Stadia Keyboard 1.9");
  keyboard.setReportDescriptor(keyboardDesc,sizeof keyboardDesc);
  keyboard.setPollInterval(2);keyboard.begin();
- meter.setStringDescriptor("Stadia Battery 1.8");
+ meter.setStringDescriptor("Stadia Battery 1.9");
  meter.setPollInterval(64);meter.setReportDescriptor(meterDesc,sizeof meterDesc);
  meter.setReportCallback(getMeter,setMeter);meter.begin();
  USBDevice.attach();
 }
-void sendPad(const uint8_t *report){
+void sendPad(const uint8_t *report,uint32_t stamp){
  taskENTER_CRITICAL();
- memcpy(g_xi.latest,report,20);g_xi.txPending=true;
+ latency.input(stamp);memcpy(g_xi.latest,report,20);g_xi.txPending=true;
  taskEXIT_CRITICAL();
 }
 bool motorData(uint8_t *out){
