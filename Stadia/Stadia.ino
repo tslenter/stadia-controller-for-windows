@@ -5,6 +5,12 @@
 #include <InternalFileSystem.h>
 #include "pad.h"
 #include "battery.h"
+#include "rumble.h"
+static MotorQueue feedback;
+static volatile uint32_t losses=0,lastLoss=0,lastInput=0;
+static volatile uint8_t reasonCode=0;
+static uint32_t motorErrors=0;
+extern volatile uint32_t usbSent,usbErrors;
 #include "shortcuts.h"
 extern void configureKeys(uint8_t,uint8_t,uint8_t);
 static volatile uint8_t homeKey=2;
@@ -50,18 +56,33 @@ static BLEClientService bas(0x180f);
 static BLEClientCharacteristic level(0x2a19);
 static BLEClientCharacteristic powerState(0x2bed);
 static bool checkedPower=false;
-static volatile uint8_t charging=0;
+static uint32_t powerDue=0,lastRead=0;
+static bool powerPending=false;
+static volatile uint8_t charging=0,wired=0;
 static volatile uint32_t powerAt=0;
 static Battery battery;
+static uint8_t usbState(){
+ return ready&&millis()-powerAt<75000u?wired:0;
+}
+static void acceptPower(const uint8_t *data,unsigned size){
+ if(size<3||size>7)return;
+ wired=parseWired(data,size);
+ charging=parseCharge(data,size);
+ if(wired==2||charging>=2)battery.rises=0;
+ powerAt=millis();
+}
+static void powerChanged(BLEClientCharacteristic *c,uint8_t *p,uint16_t n){
+ if(ready&&linkId!=BLE_CONN_HANDLE_INVALID&&linkId==c->connHandle())acceptPower(p,n);
+}
 static uint8_t chargeState(){
  uint32_t now=millis();
- return ready?battery.state(now-powerAt<75000u?charging:0,now):0;
+ return ready?battery.state(now-powerAt<75000u?charging:0,now,usbState()):0;
 }
 uint8_t trayFlags(){
  bool steam=steamPending&&millis()-steamTime<3000u&&ready&&homeKey==232;
  steamPending=false;
  uint8_t state=chargeState();
- return (state==4?16:state)|(steam?4:0)|(homeKey==232?8:0);
+ return (state==4?16:state)|(steam?4:0)|(homeKey==232?8:0)|(usbState()<<5);
 }
 
 static volatile uint32_t nextBattery=0;
@@ -84,8 +105,30 @@ static void pollBattery(uint16_t h){
  if(!ready || h!=linkId)return;
  if(batteryDirty){
   batteryDirty=false;
-  if(readable)nextBattery=millis();
+  if(readable){
+   // Coalesce bursts. Keep the existing periodic read as fallback.
+   uint32_t now=millis();
+   uint32_t wait=now-lastRead>=2500u?0:2500u-(now-lastRead);
+   if(int32_t(nextBattery-now)>int32_t(wait))nextBattery=now+wait;
+  }
   else if(notified>=0 && level.discovered())battery.sample((uint8_t)notified,1,notifiedAt);
+ }
+ if(powerPending&&int32_t(millis()-powerDue)>=0){
+  powerPending=false;
+ if(!checkedPower){
+   bool found=powerState.discover();
+   if(!ready||h!=linkId)return;
+   checkedPower=true;
+   if(found&&(powerState.properties()&CHR_PROPS_NOTIFY))powerState.enableNotify();
+   powerPending=found;powerDue=millis()+250;return;
+  }
+ if(powerState.discovered()&&(powerState.properties()&CHR_PROPS_READ)){
+  uint8_t data[8]={};
+  uint16_t size=powerState.read(data,sizeof data);
+  if(!ready||h!=linkId)return;
+  acceptPower(data,size);
+ }
+  return;
  }
  if(int32_t(millis()-nextBattery)<0)return;
  nextBattery=millis()+30000u;
@@ -94,13 +137,10 @@ static void pollBattery(uint16_t h){
   if(!level.discover())return;
   if(level.properties()&CHR_PROPS_NOTIFY)level.enableNotify();
  }
- if(!checkedPower){powerState.discover();checkedPower=true;}
- if(powerState.discovered()&&(powerState.properties()&CHR_PROPS_READ)){
-  uint8_t data[8]={};
-  uint16_t size=powerState.read(data,sizeof data);
-  if(!ready||h!=linkId)return;
-  charging=parseCharge(data,size);powerAt=millis();
+ if(!powerPending && (!checkedPower||millis()-powerAt>=28000u)){
+  powerPending=true;powerDue=millis()+250;
  }
+ lastRead=millis();
  readable=level.properties()&CHR_PROPS_READ;
  if(ready && h==linkId && readable){
   uint8_t value[2]={255,255};
@@ -111,7 +151,7 @@ static void pollBattery(uint16_t h){
   }
  }
 }
-static uint32_t lastMotor=0;
+
 static const char* path="/stadia.addr";
 static void scan(ble_gap_evt_adv_report_t* ad){
  if(connecting||linkId!=BLE_CONN_HANDLE_INVALID)return;
@@ -128,7 +168,8 @@ static void onConnect(uint16_t h){
  started=millis();asked=false;linkId=h;connecting=false;
 }
 static void onLost(uint16_t h,uint8_t reason){
- ready=false;homeDown=steamPending=false;checkedPower=false;charging=0;battery.clear();batteryDirty=false;notified=-1;readable=false;linkId=BLE_CONN_HANDLE_INVALID;connecting=false;
+ losses++;reasonCode=reason;lastLoss=millis();
+ ready=false;homeDown=steamPending=false;checkedPower=false;charging=wired=0;powerAt=0;battery.clear();batteryDirty=false;notified=-1;readable=false;linkId=BLE_CONN_HANDLE_INVALID;connecting=false;
  uint8_t neutral[20]={0,20};sendPad(neutral);keysOff();
  Bluefruit.Scanner.start(0);
 }
@@ -139,7 +180,7 @@ static void input(BLEClientCharacteristic *c,uint8_t *p,uint16_t n){
   if(homeKey!=2)x[3]&=~4;
   if(down&&!homeDown&&homeKey==232){steamTime=millis();steamPending=true;}
   homeDown=down;
-  sendPad(x);frames++;
+  sendPad(x);frames++;lastInput=millis();
   keysUpdate((p[n==11?2:1]&3)|(down?4:0));
  }
 }
@@ -176,9 +217,10 @@ void setup(){
  Bluefruit.Security.setIOCaps(false,false,false);
  Adafruit_LittleFS_Namespace::File f(InternalFS);
  if(f.open(path,Adafruit_LittleFS_Namespace::FILE_O_READ)){known=f.read((uint8_t*)&saved,sizeof(saved))==sizeof(saved);f.close();}
- bas.begin();powerState.begin(&bas);level.begin(&bas);level.setNotifyCallback(batteryChanged);
+ bas.begin();powerState.begin(&bas);powerState.setNotifyCallback(powerChanged);level.begin(&bas);level.setNotifyCallback(batteryChanged);
  hid.begin();rep1.begin(&hid);rep2.begin(&hid);
- rep1.setNotifyCallback(input);rep2.setNotifyCallback(input);
+ // Short, nonblocking callbacks in the Bluefruit event task. USB sends stay in pump().
+ rep1.setNotifyCallback(input,false);rep2.setNotifyCallback(input,false);
  Bluefruit.Central.setConnInterval(6,12);
  Bluefruit.Central.setConnectCallback(onConnect);
  Bluefruit.Central.setDisconnectCallback(onLost);
@@ -199,12 +241,13 @@ static void console(){
     if(sscanf(cmd+4,"%3u %3u %3u%c",&a,&b,&c,&extra)!=3||!storeKeys(a,b,c))Serial.println("MAP ERROR");
     else Serial.printf("MAP OK %u %u %u\r\n",captureKey,assistantKey,homeKey);
    }
-   if(!strcmp(cmd,"REFRESH")&&ready)nextBattery=millis();
+   if(!strcmp(cmd,"REFRESH")&&ready){nextBattery=millis();powerPending=true;powerDue=millis()+250;}
    if(!strcmp(cmd,"DFU"))enterUf2Dfu();
    if(!strcmp(cmd,"PAIR")&&linkId==BLE_CONN_HANDLE_INVALID){
     InternalFS.remove(path);known=false;
    }
-   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.4 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d raw=%d notify=%d home=%u charge=%u\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,ready?trayBattery():-1,ready?int(battery.raw):-1,ready&&millis()-notifiedAt<75000u?int(notified):-1,homeKey,chargeState());
+   if(!strcmp(cmd,"STATS"))Serial.printf("uptime=%lu losses=%lu reason=%u lastLoss=%lu lastInput=%lu usbSent=%lu usbErrors=%lu motorErrors=%lu\r\n",millis(),losses,reasonCode,lastLoss,lastInput,usbSent,usbErrors,motorErrors);
+   if(!strcmp(cmd,"STATUS"))Serial.printf("Stadia v1.6 saved=%u connecting=%u link=%u ready=%u frames=%lu rumble=%u keys=%u,%u battery=%d raw=%d notify=%d home=%u charge=%u usb=%u\r\n",known,connecting,linkId,ready,frames,ready&&motor,captureKey,assistantKey,ready?trayBattery():-1,ready?int(battery.raw):-1,ready&&millis()-notifiedAt<75000u?int(notified):-1,homeKey,chargeState(),usbState());
   }else if(len<15)cmd[len++]=k;
  }
 }
@@ -216,25 +259,36 @@ void loop(){
   if(connecting && elapsed>10000){
    sd_ble_gap_connect_cancel();connecting=false;Bluefruit.Scanner.stop();Bluefruit.Scanner.start(0);
   }
+  static uint32_t scanCheck=0;
+  if(!connecting && millis()-scanCheck>=500u){
+   scanCheck=millis();
+   if(linkId==BLE_CONN_HANDLE_INVALID&&!Bluefruit.Scanner.isRunning())Bluefruit.Scanner.start(0);
+  }
   delay(5);return;
  }
  if(!ready){
   auto c=Bluefruit.Connection(h);
   if(!c){delay(5);return;}
   if(c->secured()){
-   if(configurePad(h)&&h==linkId){battery.clear();nextBattery=millis()+500;ready=true;lastMotor=0;}
+   if(configurePad(h)&&h==linkId){
+    uint8_t stale[4];motorData(stale);feedback.reset();
+    battery.clear();powerPending=false;checkedPower=false;nextBattery=millis()+500;ready=true;
+   }
    else Bluefruit.disconnect(h);
   }else if(elapsed>16000)Bluefruit.disconnect(h);
   else if(!asked&&elapsed>(c->bonded()?2500u:250u)){asked=c->requestPairing();}
   delay(10);return;
  }
- static uint32_t sent=0;
- if(motor&&millis()-sent>=25){
-  uint8_t m[4]={};
-  bool update=motorData(m);
-  if(update||(lastMotor&&millis()-lastMotor>2500)){
-   sent=millis();
-   if(motor->write_resp(m,4)==4)lastMotor=(m[1]||m[3])?millis():0;
+ if(motor){
+  uint8_t m[4];
+  uint32_t now=millis();
+  if(motorData(m))feedback.push(m,now);
+  if(feedback.due(now)){
+   feedback.start(now);
+   bool ok=motor->write_resp(feedback.bytes,4)==4;
+   if(!ok)motorErrors++;
+   feedback.result(ok);
+   delay(2);return;
   }
  }
  pollBattery(h);

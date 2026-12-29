@@ -22,6 +22,7 @@ struct XiState {
 	volatile uint8_t player;
 };
 
+volatile uint32_t usbSent=0,usbErrors=0;
 static XiState g_xi;
 static volatile uint32_t g_xiGeneration;
 // Reset callbacks must stop the old RF destination later, never a replacement.
@@ -149,8 +150,11 @@ static bool xi_xfer(uint8_t rhport, uint8_t ep, xfer_result_t result,
 	if (!g_xi.inUse || rhport != g_xi.rhport)
 		return false;
 	if (ep == 0x81) {
-		if (result != XFER_RESULT_SUCCESS)
-			g_xi.neutralPending = true;
+		if (result != XFER_RESULT_SUCCESS) {
+   // Retry the latest snapshot, not an old DMA buffer or a spurious release.
+   ++usbErrors;
+   g_xi.txPending = true;
+  } else ++usbSent;
 		return true;
 	}
 	if (ep != 0x02)
@@ -276,7 +280,7 @@ static void usbIdentity()
 	USBDevice.setVersion(0x0200);
 	USBDevice.setDeviceVersion(0x0120);
 	USBDevice.setManufacturerDescriptor("OpenPuck");
-	USBDevice.setProductDescriptor("Stadia XInput 1.4");
+	USBDevice.setProductDescriptor("Stadia XInput 1.6");
 	tusb_desc_device_t *device =
 		(tusb_desc_device_t *)tud_descriptor_device_cb();
 	device->bDeviceClass = 0xef;
@@ -339,15 +343,15 @@ static const uint8_t meterDesc[]={0x06,0x52,0xff,0x09,1,0xa1,1,0x15,0,0x26,0xff,
 static uint16_t getMeter(uint8_t id,hid_report_type_t type,uint8_t* buf,uint16_t n){
  if(id!=0 || type!=HID_REPORT_TYPE_FEATURE || n<8)return 0;
  int v=trayBattery();
- memcpy(buf,"SXBT",4);buf[4]=2;buf[5]=(uint8_t)v;buf[6]=trayFlags();buf[7]=4;return 8;
+ memcpy(buf,"SXBT",4);buf[4]=2;buf[5]=(uint8_t)v;buf[6]=trayFlags();buf[7]=6;return 8;
 }
 void startUSB(){
  USBDevice.detach();delay(100);
  Serial.end();usbIdentity();g_xinput.begin();Serial.begin(115200);
- keyboard.setStringDescriptor("Stadia Keyboard 1.4");
+ keyboard.setStringDescriptor("Stadia Keyboard 1.6");
  keyboard.setReportDescriptor(keyboardDesc,sizeof keyboardDesc);
  keyboard.setPollInterval(2);keyboard.begin();
- meter.setStringDescriptor("Stadia Battery 1.4");
+ meter.setStringDescriptor("Stadia Battery 1.6");
  meter.setPollInterval(64);meter.setReportDescriptor(meterDesc,sizeof meterDesc);
  meter.setReportCallback(getMeter,nullptr);meter.begin();
  USBDevice.attach();

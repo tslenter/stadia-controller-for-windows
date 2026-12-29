@@ -47,4 +47,23 @@ int main(){
   assert(b.get(true,start+60000)==100&&!b.state(0,start+60000));
  }
  assert(meterPower(16|8|4)==4 && meterPower(8|4|1)==1 && meterPower(8)==0);
+
+ for(int raw=0;raw<256;raw++){
+  unsigned char data[]={0,(uint8_t)raw,0};
+  int source=(raw>>1)&3;
+  int usb=source==1?1:source==0?2:0;
+  assert(parseWired(data,3)==usb);
+  assert(!parseWired(data,2)&&!parseWired(data,8));
+  assert(parseCharge(data,3)==((raw>>5)&3));
+  for(int flags=0;flags<32;flags++){
+   int report=flags|(usb<<5);
+   assert(meterUsb(report)==unsigned(usb));
+   assert(meterPower(report)==meterPower(flags));
+   assert((report&12)==(flags&12));
+  }
+ }
+ b.clear();b.sample(17,1,1);b.sample(17,1,2501);
+ b.sample(18,1,30001);b.sample(19,1,60001);
+ assert(b.state(0,60001,0)==4&&b.state(0,60001,1)==4&&b.state(0,60001,2)==0);
+ assert(b.state(1,60001,1)==1&&b.state(2,60001,1)==2);
 }

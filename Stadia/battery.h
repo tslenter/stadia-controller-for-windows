@@ -6,8 +6,9 @@ struct Battery {
  volatile uint8_t rises=0;
  volatile uint32_t lastRise=0;
  static constexpr uint32_t window=600000u;
- uint8_t state(uint8_t direct,uint32_t now) const{
+ uint8_t state(uint8_t direct,uint32_t now,uint8_t wired=0) const{
   if(direct)return direct;
+  if(wired==2)return 0;
   int level=get(true,now);
   return level>=0 && level<100 && rises>=2 && now-lastRise<window ? 4 : 0;
  }
@@ -37,4 +38,12 @@ struct Battery {
 // GATT Battery Level Status: flags, then LE Power State bits 5..6.
 inline uint8_t parseCharge(const uint8_t *p,unsigned n){
  return n>=3 && n<=7 ? ((p[1]>>5)&3) : 0;
+}
+
+// GATT 0x2BED. Map the wired power field to 0 unknown, 1 present, 2 absent.
+// Never infer cable presence from changes in percentage or the dongle supply.
+inline uint8_t parseWired(const uint8_t *p,unsigned n){
+ if(n<3||n>7)return 0;
+ unsigned source=(p[1]>>1)&3;
+ return source==0?2:source==1?1:0;
 }
